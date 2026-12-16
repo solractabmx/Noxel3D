@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#1B2636" android:pathData="M0,0h108v108h-108z" />
+    <!-- Larger isometric grass block -->
+    <path android:fillColor="#6BC24A" android:pathData="M54,15L87,34.5L54,54L21,34.5Z" />
+    <path android:fillColor="#7A5230" android:pathData="M21,34.5L54,54L54,93L21,73.5Z" />
+    <path android:fillColor="#4E331D" android:pathData="M54,54L87,34.5L87,73.5L54,93Z" />
+    <!-- Grass lip on the sides -->
+    <path android:fillColor="#6BC24A" android:pathData="M21,34.5L54,54L54,64.5L21,45Z" />
+    <path android:fillColor="#56A23B" android:pathData="M54,54L87,34.5L87,45L54,64.5Z" />
+</vector>

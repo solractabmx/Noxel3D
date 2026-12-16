@@ -1,0 +1,38 @@
+# Sound effects. Each line: material, event (place or break), file in this folder.
+# A block names its material with "sound". Unknown materials use "default".
+volume 0.8                # overall loudness, 0 to 1
+stone place stone_place.wav
+stone break stone_break.wav
+dirt place dirt_place.wav
+dirt break dirt_break.wav
+grass place grass_place.wav
+grass break grass_break.wav
+wood place wood_place.wav
+wood break wood_break.wav
+leaves place leaves_place.wav
+leaves break leaves_break.wav
+water place water_place.wav
+water break water_break.wav
+soft place soft_place.wav
+soft break soft_break.wav
+default place default_place.wav
+default break default_break.wav
+# Footsteps: a material and "step". The sound is chosen by the block under the player's feet.
+grass step grass_step.wav
+dirt step dirt_step.wav
+stone step stone_step.wav
+wood step wood_step.wav
+leaves step leaves_step.wav
+water step water_step.wav
+soft step soft_step.wav
+default step default_step.wav
+# Interface and idle sounds
+ui click ui_click.wav
+ambient wind wind_loop.wav
+ambient bird bird_chirp.wav
+# Timing and levels (seconds, or 0 to 1 for volumes)
+idle_after 1.5            # seconds without moving before the wind starts
+step_interval 0.42        # seconds between footsteps while walking
+bird_min 6                # fewest seconds between bird calls while idle
+bird_max 14               # most seconds between bird calls while idle
+wind_volume 0.35          # wind loudness, relative to the overall volume

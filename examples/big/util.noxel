@@ -1,0 +1,6 @@
+# Helpers for Crystal Caves. The last value is a record of the functions to share.
+
+fn tex(name) = texture(name, name + ".png")
+fn gem(name, color) = item(name, color)
+
+{tex: tex, gem: gem}

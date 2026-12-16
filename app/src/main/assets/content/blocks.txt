@@ -1,0 +1,452 @@
+# Built-in blocks and items.
+#
+# Each "block <name>" line starts one entry. The lines below it set its properties.
+#   id N                  fixed id. Saved worlds store these numbers, so never change them.
+#   tiles T               one atlas tile for all faces, or six: +X -X top bottom +Z -Z
+#   render none|cube|cross|sprite
+#   item                  an item, not a block (carried, never placed)
+#   placeable             can be placed from the inventory
+#   creative              offered in the Creative palette
+#   debug                 offered in the Debug palette
+#   unbreakable           cannot be broken
+#   transparent           alpha-tested: does not hide the faces next to it
+#   passable              the player walks through it
+#   needsground           a plant: it breaks when the block under it is removed
+#   interact swim|slow    swim: the player swims in it; slow: walking through it is slower
+#   food F                restores F food when eaten
+#   hardness F            time to break, multiplied (2 is twice as slow)
+#   color RRGGBB          colour on the radar, and in icons for 3D items
+#   drop NAME [COUNT]     breaking it gives COUNT of NAME (default 1). Default: itself.
+#   behaviour NAME        a behaviour registered in Behaviours (runs on place, break, tap)
+#   density F             weight against water: below 1 floats, above 1 sinks (default 1.5)
+#   mine KIND             the tool kind this block is mined fastest with (pickaxe, axe, shovel)
+#   tool KIND             for a tool item: the kind of block it mines
+#   speed F               for a tool: how many times faster it mines its kind of block
+#   durability N          for a tool: how many blocks it can break before it breaks
+#   sound MATERIAL        the sounds it makes when placed or broken (see assets/sounds/sounds.txt)
+
+block air
+  id 0
+  tiles 2
+  render none
+  unbreakable
+
+block dirt
+  id 2
+  mine shovel
+  sound dirt
+  tiles 2
+  render cube
+  placeable
+  creative
+  debug
+  color 865C3A
+
+block stone
+  id 3
+  mine pickaxe
+  density 2.6
+  sound stone
+  tiles 3
+  render cube
+  placeable
+  creative
+  debug
+  color 808082
+
+block bedrock
+  id 4
+  density 2.6
+  sound stone
+  tiles 4
+  render cube
+  placeable
+  creative
+  debug
+  unbreakable
+  color 2E2E31
+
+block grass
+  id 1
+  mine shovel
+  density 0.95
+  sound grass
+  tiles 1 1 0 2 1 1
+  render cube
+  placeable
+  creative
+  debug
+  color 60A038
+
+block log
+  id 5
+  mine axe
+  density 0.6
+  sound wood
+  tiles 5 5 6 6 5 5
+  render cube
+  placeable
+  creative
+  debug
+  color 6E4E2C
+
+block leaves
+  id 6
+  density 0.3
+  sound leaves
+  tiles 7
+  render cube
+  placeable
+  creative
+  debug
+  color 28643A
+
+block bush
+  id 7
+  density 0.5
+  sound soft
+  tiles 8
+  render cross
+  passable
+  needsground
+  interact slow
+  drop blueberry
+  debug
+  color 468C78
+
+block blueberry
+  id 8
+  density 0.9
+  sound soft
+  tiles 9
+  render sprite
+  item
+  food 4
+  debug
+  color 3A4FA8
+
+block planks
+  id 9
+  mine axe
+  density 0.6
+  sound wood
+  tiles 10
+  render cube
+  placeable
+  debug
+  color B08650
+
+block stick
+  id 10
+  density 0.5
+  sound wood
+  tiles 11
+  render sprite
+  item
+  debug
+  color 8B5E34
+
+block water
+  id 11
+  density 1.0
+  sound water
+  level 8
+  tiles 12
+  render cube
+  passable
+  transparent
+  unbreakable
+  interact swim
+  color 8ADCF7
+
+block water_1
+  id 20
+  density 1.0
+  sound water
+  tiles 12
+  render cube
+  passable
+  transparent
+  unbreakable
+  interact swim
+  level 1
+  color 8ADCF7
+
+block water_2
+  id 21
+  density 1.0
+  sound water
+  tiles 12
+  render cube
+  passable
+  transparent
+  unbreakable
+  interact swim
+  level 2
+  color 8ADCF7
+
+block water_3
+  id 22
+  density 1.0
+  sound water
+  tiles 12
+  render cube
+  passable
+  transparent
+  unbreakable
+  interact swim
+  level 3
+  color 8ADCF7
+
+block water_4
+  id 23
+  density 1.0
+  sound water
+  tiles 12
+  render cube
+  passable
+  transparent
+  unbreakable
+  interact swim
+  level 4
+  color 8ADCF7
+
+block water_5
+  id 24
+  density 1.0
+  sound water
+  tiles 12
+  render cube
+  passable
+  transparent
+  unbreakable
+  interact swim
+  level 5
+  color 8ADCF7
+
+block water_6
+  id 25
+  density 1.0
+  sound water
+  tiles 12
+  render cube
+  passable
+  transparent
+  unbreakable
+  interact swim
+  level 6
+  color 8ADCF7
+
+block water_7
+  id 26
+  density 1.0
+  sound water
+  tiles 12
+  render cube
+  passable
+  transparent
+  unbreakable
+  interact swim
+  level 7
+  color 8ADCF7
+
+block wooden_pickaxe
+  id 27
+  tiles 10
+  render sprite
+  item
+  debug
+  tool pickaxe
+  speed 3
+  durability 40
+  color 9A7040
+  creative
+
+block wooden_axe
+  id 28
+  tiles 10
+  render sprite
+  item
+  debug
+  tool axe
+  speed 3
+  durability 40
+  color 9A7040
+  creative
+
+block wooden_shovel
+  id 29
+  tiles 10
+  render sprite
+  item
+  debug
+  tool shovel
+  speed 3
+  durability 40
+  color 9A7040
+  creative
+
+block deepslate
+  id 30
+  tiles 13
+  render cube
+  placeable
+  creative
+  debug
+  mine pickaxe
+  hardness 3.0
+  density 2.6
+  sound stone
+  color 44444C
+
+block deepslate_copper_ore
+  id 31
+  tiles 14
+  render cube
+  placeable
+  creative
+  debug
+  mine pickaxe
+  hardness 3.6
+  drop raw_copper 2
+  density 2.6
+  sound stone
+  color 46423E
+
+block stone_copper_ore
+  id 32
+  tiles 15
+  render cube
+  placeable
+  creative
+  debug
+  mine pickaxe
+  hardness 1.8
+  drop raw_copper 1
+  density 2.6
+  sound stone
+  color 808080
+
+block raw_copper
+  id 33
+  tiles 16
+  render sprite
+  item
+  debug
+  density 1.2
+  color B87333
+
+block cobblestone
+  id 34
+  tiles 17
+  render cube
+  placeable
+  creative
+  debug
+  mine pickaxe
+  hardness 1.2
+  density 2.0
+  sound stone
+  color 8C8C90
+
+block stone_bricks
+  id 35
+  tiles 18
+  render cube
+  placeable
+  creative
+  debug
+  mine pickaxe
+  hardness 1.6
+  density 2.0
+  sound stone
+  color 7C7C82
+
+block deepslate_bricks
+  id 36
+  tiles 19
+  render cube
+  placeable
+  creative
+  debug
+  mine pickaxe
+  hardness 3.2
+  density 2.6
+  sound stone
+  color 3E3E48
+
+block copper_block
+  id 37
+  tiles 20
+  render cube
+  placeable
+  creative
+  debug
+  mine pickaxe
+  hardness 2.6
+  density 2.6
+  sound stone
+  color C07840
+
+block coal_ore
+  id 38
+  tiles 21
+  render cube
+  placeable
+  creative
+  debug
+  mine pickaxe
+  hardness 1.5
+  drop coal 1
+  density 2.0
+  sound stone
+  color 707070
+
+block coal
+  id 39
+  tiles 22
+  render sprite
+  item
+  creative
+  debug
+  density 0.8
+  color 242424
+
+block stone_pickaxe
+  id 40
+  tiles 17
+  render sprite
+  item
+  creative
+  debug
+  tool pickaxe
+  speed 5
+  durability 80
+  density 0.8
+  color 8C8C90
+
+block stone_axe
+  id 41
+  tiles 17
+  render sprite
+  item
+  creative
+  debug
+  tool axe
+  speed 5
+  durability 80
+  density 0.8
+  color 8C8C90
+
+block stone_shovel
+  id 42
+  tiles 17
+  render sprite
+  item
+  creative
+  debug
+  tool shovel
+  speed 5
+  durability 80
+  density 0.8
+  color 8C8C90

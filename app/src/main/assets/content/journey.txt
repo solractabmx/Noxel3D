@@ -1,0 +1,16 @@
+# The Journey: goals that unlock as you play. Each line: id kind argument title...
+# kinds: break <block name>, own <item name>, depth <height at or below>, swim (argument -)
+first_wood      break   log                  Chop your first tree
+first_stone     break   stone                Stone age
+copper_stone    break   stone_copper_ore     Copper in the rock
+copper_deep     break   deepslate_copper_ore Deep copper
+first_tool      own     wooden_pickaxe       A proper tool
+axe_tool        own     wooden_axe           Timber
+shovel_tool     own     wooden_shovel        Digging in
+swimmer         swim    -                    Gone swimming
+underground     depth   -10                  Going underground
+deep_down       depth   -40                  Into the deep
+bottom          depth   -60                  The bottom of the world
+first_coal      break   coal_ore             Black gold
+stone_age_tools own     stone_pickaxe        Harder tools
+built           own     stone_bricks         Something built

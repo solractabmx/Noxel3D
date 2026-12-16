@@ -1,0 +1,13 @@
+# Underground layers. Read at startup.
+deep_level 9                 # blocks at or below this height are deepslate (harder, slower to mine)
+stone_copper_odds 40         # one stone block in this many is stone copper ore
+deep_copper_odds 30          # one deepslate block in this many is deepslate copper ore
+cave_scale 0.02            # size of the cave network: smaller numbers give bigger caves
+cave_y 0.06                 # how fast the caves change with depth
+cave_width 0.030            # how wide the tunnels are: bigger numbers give wider tunnels
+ocean_depth 6              # how far below sea level a normal ocean floor is
+deep_ocean_depth 22        # how far below sea level the deepest ocean floor is
+ocean_scale 0.0045         # size of ocean basins (smaller numbers give bigger oceans)
+deep_ocean_start 0.10      # deep-ocean field level where deep oceans begin
+deep_ocean_full 0.25       # deep-ocean field level where they are fully deep
+coal_odds 30               # one stone block in this many is coal ore

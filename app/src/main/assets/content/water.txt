@@ -1,0 +1,17 @@
+# Water: flow and rendering. Read once at startup. Colours are RRGGBB.
+flow_interval 0.25        # seconds between flow steps
+flow_cells 2000           # cells updated per flow step
+wave_height 0.035         # how far the surface waves rise and fall
+wave_length 2.2           # distance between waves, in blocks
+wave_speed 1.4            # how fast the waves move
+top_alpha 0.80            # opacity of the water surface
+side_alpha 0.92           # opacity of the water walls
+specular 0.55             # strength of the sun glints
+light 0.4 1.0 0.3         # direction the light comes from (x y z)
+tint 8ADCF7               # colour the water texture is multiplied by
+underwater 3A9CC8        # sky colour seen from under the water
+generated_level 7         # level of water placed by terrain (1 to 7); finite, not a source
+float_spring 2.2          # how strongly floating items are pulled toward the surface
+water_drag 3.0            # how quickly items in water slow down
+sink_speed 1.2            # the slowest a sinking item falls, in blocks per second
+float_depth 0.25          # how far below the surface a floating item sits

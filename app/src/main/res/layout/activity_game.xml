@@ -1,0 +1,756 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <android.opengl.GLSurfaceView
+        android:id="@+id/gl_surface"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <TextView
+        android:id="@+id/hud_coords"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_margin="12dp"
+        android:tag="ui_panel"
+        android:background="@drawable/hud_card"
+        android:fontFamily="sans-serif"
+        android:lineSpacingExtra="3dp"
+        android:padding="12dp"
+        android:text="Loading..."
+        android:textColor="#FFFFFFFF"
+        android:textSize="11sp" />
+
+    <!-- Crosshair (center) -->
+    <ImageView
+        android:id="@+id/crosshair"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:layout_gravity="center"
+        android:contentDescription="Crosshair"
+        android:src="@drawable/ic_crosshair" />
+
+    <!-- FPS counter (top right) -->
+    <TextView
+        android:id="@+id/fps_text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_margin="12dp"
+        android:tag="ui_panel"
+        android:background="@drawable/fps_bg"
+        android:fontFamily="sans-serif-medium"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
+        android:text="-- FPS"
+        android:textColor="#FFFFFFFF"
+        android:textSize="13sp" />
+
+    <!-- Break button (centre right). The padding on the right keeps it away from the edge. -->
+    <FrameLayout android:id="@+id/hud_break"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical|end"
+        android:paddingStart="8dp"
+        android:paddingEnd="72dp">
+
+        <ImageButton
+            android:id="@+id/btn_break"
+            android:tag="ui_button"
+            style="@style/DpadIcon"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:layout_gravity="center"
+            android:layout_margin="0dp"
+            android:contentDescription="Hold to break"
+            android:src="@drawable/ic_break" />
+    </FrameLayout>
+
+    <!-- D-pad (bottom left) -->
+    <LinearLayout android:id="@+id/hud_dpad"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_margin="12dp"
+        android:tag="ui_panel"
+        android:background="@drawable/dpad_panel"
+        android:orientation="vertical"
+        android:padding="6dp">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <View android:layout_width="40dp" android:layout_height="40dp" android:layout_margin="2dp" />
+            <ImageButton
+                android:id="@+id/btn_up"
+                android:tag="ui_button"
+                style="@style/DpadIcon"
+                android:contentDescription="Forward"
+                android:src="@drawable/ic_arrow_up" />
+            <View android:layout_width="40dp" android:layout_height="40dp" android:layout_margin="2dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <ImageButton
+                android:id="@+id/btn_left"
+                android:tag="ui_button"
+                style="@style/DpadIcon"
+                android:contentDescription="Left"
+                android:src="@drawable/ic_arrow_left" />
+            <View
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_margin="2dp"
+                android:id="@+id/dpad_hub"
+                android:background="@drawable/dpad_hub" />
+            <ImageButton
+                android:id="@+id/btn_right"
+                android:tag="ui_button"
+                style="@style/DpadIcon"
+                android:contentDescription="Right"
+                android:src="@drawable/ic_arrow_right" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <View android:layout_width="40dp" android:layout_height="40dp" android:layout_margin="2dp" />
+            <ImageButton
+                android:id="@+id/btn_down"
+                android:tag="ui_button"
+                style="@style/DpadIcon"
+                android:contentDescription="Back"
+                android:src="@drawable/ic_arrow_down" />
+            <View android:layout_width="40dp" android:layout_height="40dp" android:layout_margin="2dp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Rise / Descend, or Jump in Play mode (bottom right) -->
+    <LinearLayout android:id="@+id/hud_rise"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_margin="12dp"
+        android:tag="ui_panel"
+        android:background="@drawable/dpad_panel"
+        android:orientation="vertical"
+        android:padding="6dp">
+
+        <ImageButton
+            android:id="@+id/btn_rise"
+            android:tag="ui_button"
+            style="@style/DpadIcon"
+            android:contentDescription="Rise"
+            android:src="@drawable/ic_arrow_up" />
+        <ImageButton
+            android:id="@+id/btn_descend"
+            android:tag="ui_button"
+            style="@style/DpadIcon"
+            android:contentDescription="Descend"
+            android:src="@drawable/ic_arrow_down" />
+    </LinearLayout>
+
+    <!-- Debug radar: loaded chunks around the player. Shown only in Debug. -->
+    <com.noxel3d.ui.DebugRadar
+        android:id="@+id/debug_radar"
+        android:layout_width="190dp"
+        android:layout_height="230dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="50dp"
+        android:layout_marginEnd="12dp"
+        android:background="#A0101820"
+        android:visibility="gone" />
+
+    <!-- Red flash when the player takes damage. Never takes touches. -->
+    <View
+        android:id="@+id/damage_flash"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#FFD32F2F"
+        android:alpha="0"
+        android:visibility="gone" />
+
+    <!-- Health bar, centred above the hotbar -->
+    <com.noxel3d.ui.HealthBar
+        android:id="@+id/health_bar"
+        android:layout_width="276dp"
+        android:layout_height="16dp"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="92dp" />
+
+    <!-- Survival: food and stamina, under the health bar. Hidden until Survival starts. -->
+    <com.noxel3d.ui.HealthBar
+        android:id="@+id/food_bar"
+        android:layout_width="276dp"
+        android:layout_height="12dp"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="112dp"
+        android:visibility="gone" />
+
+    <com.noxel3d.ui.HealthBar
+        android:id="@+id/stamina_bar"
+        android:layout_width="276dp"
+        android:layout_height="8dp"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="130dp"
+        android:visibility="gone" />
+
+    <!-- Hotbar: five item slots and the chest button on the far right -->
+    <LinearLayout
+        android:id="@+id/hotbar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="12dp"
+        android:tag="ui_panel"
+        android:background="@drawable/dpad_panel"
+        android:orientation="horizontal"
+        android:padding="6dp" />
+
+    <!-- Inventory: floating 5 x 4 grid over a dark scrim. Consumes all touches while open. -->
+    <FrameLayout
+        android:id="@+id/inventory_root"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#B3000000"
+        android:clickable="true"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:layout_marginTop="28dp"
+            android:layout_marginBottom="28dp"
+            android:tag="ui_panel"
+            android:background="@drawable/hud_card"
+            android:orientation="horizontal"
+            android:padding="16dp">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="200dp"
+                        android:layout_height="wrap_content"
+                        android:text="Inventory"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <ImageButton
+                        android:id="@+id/btn_inventory_close"
+                        android:tag="ui_button"
+                        style="@style/DpadIcon"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:layout_margin="0dp"
+                        android:contentDescription="Close inventory"
+                        android:src="@drawable/ic_close" />
+                </LinearLayout>
+
+                <GridLayout
+                    android:id="@+id/inventory_grid"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:columnCount="5"
+                    android:rowCount="4" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/craft_column"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="22dp"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Crafting"
+                    android:textColor="#88FFFFFF"
+                    android:textSize="13sp" />
+
+                <GridLayout
+                    android:id="@+id/craft_grid"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:columnCount="3"
+                    android:rowCount="3" />
+
+                <ImageView
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
+                    android:layout_marginTop="10dp"
+                    android:contentDescription="Result"
+                    android:src="@drawable/ic_arrow_down"
+                    android:tint="#88FFFFFF" />
+
+                <FrameLayout
+                    android:id="@+id/craft_result"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp" />
+
+                <TextView
+                    android:id="@+id/craft_status"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/pick_one"
+                        android:tag="ui_chip"
+                        style="@style/PickChip"
+                        android:clickable="true"
+                        android:text="1" />
+                    <TextView
+                        android:id="@+id/pick_half"
+                        android:tag="ui_chip"
+                        style="@style/PickChip"
+                        android:clickable="true"
+                        android:text="Half" />
+
+                    <TextView
+                        android:id="@+id/pick_all"
+                        android:tag="ui_chip"
+                        style="@style/PickChip"
+                        android:clickable="true"
+                        android:text="All" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+<!-- Pause button: top centre -->
+    <ImageButton
+        android:id="@+id/btn_pause"
+        android:tag="ui_button"
+        style="@style/DpadIcon"
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_margin="6dp"
+        android:padding="3dp"
+        android:contentDescription="Pause"
+        android:src="@drawable/ic_pause" />
+
+    <!-- Pause menu -->
+    <FrameLayout
+        android:id="@+id/pause_root"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#B3000000"
+        android:clickable="true"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="300dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            android:tag="ui_panel"
+            android:background="@drawable/hud_card"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:text="Paused"
+                android:textColor="#FFFFFFFF"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+            <ScrollView
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/btn_resume"
+                android:tag="ui_button"
+                style="@style/PauseItem"
+                android:drawableStart="@drawable/ic_play"
+                android:text="Resume" />
+
+            <TextView
+                android:id="@+id/btn_pause_mode"
+                android:tag="ui_button"
+                style="@style/PauseItem"
+                android:drawableStart="@drawable/ic_creative"
+                android:text="Switch to Creative" />
+
+            <TextView
+                android:id="@+id/btn_pause_host"
+                android:tag="ui_button"
+                style="@style/PauseItem"
+                android:drawableStart="@drawable/ic_host"
+                android:text="Host LAN" />
+
+            <TextView
+                android:id="@+id/btn_pause_debug"
+                android:tag="ui_button"
+                style="@style/PauseItem"
+                android:drawableStart="@drawable/ic_debug"
+                android:text="Debug" />
+
+            <TextView
+                android:id="@+id/btn_pause_settings"
+                android:tag="ui_button"
+                style="@style/PauseItem"
+                android:drawableStart="@drawable/ic_settings"
+                android:text="Settings" />
+
+            <TextView
+                android:id="@+id/btn_exit"
+                android:tag="ui_button"
+                style="@style/PauseItem"
+                android:drawableStart="@drawable/ic_arrow_back"
+                android:text="Exit to menu" />
+        </LinearLayout>
+            </ScrollView>
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- In-game settings: same choices as the main Settings screen -->
+    <FrameLayout
+        android:id="@+id/game_settings_root"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#B3000000"
+        android:clickable="true"
+        android:visibility="gone">
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:paddingTop="20dp"
+            android:paddingBottom="20dp">
+
+            <LinearLayout
+                android:layout_width="480dp"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:text="Settings"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:tag="ui_panel"
+                    android:background="@drawable/hud_card"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="14dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Look sensitivity"
+                            android:textColor="#FFFFFFFF"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="How fast the view turns."
+                            android:textColor="#88FFFFFF"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+                        <TextView
+                            android:id="@+id/g_look_low"
+                            android:tag="ui_chip"
+                            style="@style/SmallChip"
+                            android:clickable="true"
+                            android:text="Low" />
+                        <TextView
+                            android:id="@+id/g_look_normal"
+                            android:tag="ui_chip"
+                            style="@style/SmallChip"
+                            android:clickable="true"
+                            android:text="Normal" />
+                        <TextView
+                            android:id="@+id/g_look_high"
+                            android:tag="ui_chip"
+                            style="@style/SmallChip"
+                            android:clickable="true"
+                            android:text="High" />
+                    </LinearLayout>
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:tag="ui_panel"
+                    android:background="@drawable/hud_card"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="14dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Creative fly speed"
+                            android:textColor="#FFFFFFFF"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="How fast you fly."
+                            android:textColor="#88FFFFFF"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+                        <TextView
+                            android:id="@+id/g_fly_slow"
+                            android:tag="ui_chip"
+                            style="@style/SmallChip"
+                            android:clickable="true"
+                            android:text="Slow" />
+                        <TextView
+                            android:id="@+id/g_fly_normal"
+                            android:tag="ui_chip"
+                            style="@style/SmallChip"
+                            android:clickable="true"
+                            android:text="Normal" />
+                        <TextView
+                            android:id="@+id/g_fly_fast"
+                            android:tag="ui_chip"
+                            style="@style/SmallChip"
+                            android:clickable="true"
+                            android:text="Fast" />
+                    </LinearLayout>
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:tag="ui_panel"
+                    android:background="@drawable/hud_card"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="14dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="FPS counter"
+                            android:textColor="#FFFFFFFF"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Show the frame rate."
+                            android:textColor="#88FFFFFF"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+                        <TextView
+                            android:id="@+id/g_fps_on"
+                            android:tag="ui_chip"
+                            style="@style/SmallChip"
+                            android:clickable="true"
+                            android:text="On" />
+                        <TextView
+                            android:id="@+id/g_fps_off"
+                            android:tag="ui_chip"
+                            style="@style/SmallChip"
+                            android:clickable="true"
+                            android:text="Off" />
+                    </LinearLayout>
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:tag="ui_panel"
+                    android:background="@drawable/hud_card"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="14dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Haptic feedback"
+                            android:textColor="#FFFFFFFF"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="A short buzz when you break or place."
+                            android:textColor="#88FFFFFF"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+                        <TextView
+                            android:id="@+id/g_haptics_on"
+                            android:tag="ui_chip"
+                            style="@style/SmallChip"
+                            android:clickable="true"
+                            android:text="On" />
+                        <TextView
+                            android:id="@+id/g_haptics_off"
+                            android:tag="ui_chip"
+                            style="@style/SmallChip"
+                            android:clickable="true"
+                            android:text="Off" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:tag="ui_panel"
+                    android:background="@drawable/hud_card"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="14dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Lighting"
+                            android:textColor="#FFFFFFFF"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="A short buzz when you break or place."
+                            android:textColor="#88FFFFFF"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+                        <TextView
+                            android:id="@+id/g_light_on"
+                            android:tag="ui_chip"
+                            style="@style/SmallChip"
+                            android:clickable="true"
+                            android:text="On" />
+                        <TextView
+                            android:id="@+id/g_light_off"
+                            android:tag="ui_chip"
+                            style="@style/SmallChip"
+                            android:clickable="true"
+                            android:text="Off" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+
+        <ImageButton
+            android:id="@+id/btn_game_settings_back"
+            android:tag="ui_button"
+            style="@style/DpadIcon"
+            android:layout_gravity="top|start"
+            android:layout_margin="16dp"
+            android:contentDescription="Back"
+            android:src="@drawable/ic_arrow_back" />
+    </FrameLayout>
+</FrameLayout>

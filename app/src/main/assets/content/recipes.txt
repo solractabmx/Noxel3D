@@ -1,0 +1,13 @@
+# Crafting. A "recipe" turns one input into output: recipe <input> <output> <outputs per input>.
+# A "craft" takes exactly the listed ingredients from the 3x3 grid: craft <output> = <name> <count> ...
+recipe log planks 2
+recipe planks stick 2
+craft wooden_pickaxe = planks 3 stick 2
+craft wooden_axe = planks 3 stick 1
+craft wooden_shovel = planks 1 stick 2
+craft stone_bricks = cobblestone 4
+craft deepslate_bricks = deepslate 4
+craft copper_block = raw_copper 9
+craft stone_pickaxe = cobblestone 3 stick 2
+craft stone_axe = cobblestone 3 stick 1
+craft stone_shovel = cobblestone 1 stick 2

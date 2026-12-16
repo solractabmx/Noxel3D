@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Background: a dark slate gradient, the same on every screen -->
+    <color name="bg_top">#FF0F1724</color>
+    <color name="bg_bottom">#FF070B12</color>
+    <!-- Surfaces: cards, tiles and panels -->
+    <color name="surface">#FF161F2E</color>
+    <color name="surface_raised">#FF1E2A3D</color>
+    <color name="stroke">#FF2A3A52</color>
+    <!-- Accent: grass green, the one colour that marks what is active -->
+    <color name="accent">#FF5BB85F</color>
+    <color name="accent_bright">#FF7ED27F</color>
+    <color name="on_accent">#FF0B1A0D</color>
+    <!-- Text -->
+    <color name="text">#FFF2F5FA</color>
+    <color name="text_dim">#FF8A97AB</color>
+    <!-- Danger: delete and removal -->
+    <color name="danger">#FFE5534B</color>
+</resources>

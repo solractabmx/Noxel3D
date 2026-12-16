@@ -1,0 +1,5 @@
+# Helpers for this mod. The last value is a record of the functions to share.
+
+fn shard(name) = item(name, "#ff6f8a")
+
+{shard: shard}

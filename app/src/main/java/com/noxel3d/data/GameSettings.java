@@ -1,0 +1,69 @@
+package com.noxel3d.data;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+/** Player preferences. Stored on the device and shared by every world. */
+public final class GameSettings {
+
+    private static final String PREFS = "noxel3d_settings";
+    private static final float[] LOOK_SCALE = {0.6f, 1.0f, 1.6f};
+    private static final float[] FLY_SCALE = {0.5f, 1.0f, 2.0f};
+
+    private final SharedPreferences prefs;
+
+    public GameSettings(Context context) {
+        prefs = context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    /** 0 Low, 1 Normal, 2 High. */
+    public int lookLevel() {
+        return prefs.getInt("look", 1);
+    }
+
+    public void setLookLevel(int level) {
+        prefs.edit().putInt("look", level).apply();
+    }
+
+    public float lookScale() {
+        return LOOK_SCALE[lookLevel()];
+    }
+
+    /** 0 Slow, 1 Normal, 2 Fast. */
+    public int flyLevel() {
+        return prefs.getInt("fly", 1);
+    }
+
+    public void setFlyLevel(int level) {
+        prefs.edit().putInt("fly", level).apply();
+    }
+
+    public float flyScale() {
+        return FLY_SCALE[flyLevel()];
+    }
+
+    public boolean showFps() {
+        return prefs.getBoolean("fps", true);
+    }
+
+    public void setShowFps(boolean on) {
+        prefs.edit().putBoolean("fps", on).apply();
+    }
+
+    /** Lighting: directional light and shading on, or flat shading off. Default on. */
+    public boolean lighting() {
+        return prefs.getBoolean("lighting", true);
+    }
+
+    public void setLighting(boolean on) {
+        prefs.edit().putBoolean("lighting", on).apply();
+    }
+
+    public boolean haptics() {
+        return prefs.getBoolean("haptics", true);
+    }
+
+    public void setHaptics(boolean on) {
+        prefs.edit().putBoolean("haptics", on).apply();
+    }
+}

@@ -1,0 +1,16 @@
+# Ruby mod: a ruby block with its own texture, shards that ruby drops, ruby ore in
+# stone, and a recipe. main.noxel's final value is the list the game reads.
+
+let util = use "util.noxel"
+
+let shards = map(util.shard, ["shard", "gem"])
+
+[
+  block("ruby", "#c02030"),
+  shards,
+  texture("ruby", "ruby.png"),
+  drop("ruby", "shard", 2),
+  hardness("ruby", 1.5),
+  ore("ruby", "stone", 60, 2, 20),
+  recipe("stick", "shard", 2)
+]
