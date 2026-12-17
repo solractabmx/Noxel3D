@@ -446,7 +446,14 @@ public final class ChunkRenderer {
     }
 
     public void draw(float camX, float camZ, float fwdX, float fwdZ) {
+        int playerCx = World.chunkCoord((int) Math.floor(camX));
+        int playerCz = World.chunkCoord((int) Math.floor(camZ));
         for (ChunkMesh mesh : meshes.values()) {
+            // Chunks in the unload margin are retained for smooth movement, but
+            // must not be submitted to the GPU outside the active render radius.
+            if (Math.abs((long) mesh.cx - playerCx) > renderRadius
+                    || Math.abs((long) mesh.cz - playerCz) > renderRadius) continue;
+
             float dx = mesh.cx * World.CHUNK_SIZE + World.CHUNK_SIZE * 0.5f - camX;
             float dz = mesh.cz * World.CHUNK_SIZE + World.CHUNK_SIZE * 0.5f - camZ;
             float d2 = dx * dx + dz * dz;
@@ -473,8 +480,16 @@ public final class ChunkRenderer {
     private final List<WaterMesh> waterDrawOrder = new ArrayList<>();
 
     public void drawWater(float camX, float camZ, float fwdX, float fwdZ) {
+        int playerCx = World.chunkCoord((int) Math.floor(camX));
+        int playerCz = World.chunkCoord((int) Math.floor(camZ));
         waterDrawOrder.clear();
-        waterDrawOrder.addAll(waters.values());
+        // Keep the unload margin in memory, but sort and draw only visible-range water.
+        for (WaterMesh water : waters.values()) {
+            if (Math.abs((long) water.cx - playerCx) <= renderRadius
+                    && Math.abs((long) water.cz - playerCz) <= renderRadius) {
+                waterDrawOrder.add(water);
+            }
+        }
         waterDrawOrder.sort((a, b) -> {
             float adx = a.cx * World.CHUNK_SIZE + World.CHUNK_SIZE * 0.5f - camX;
             float adz = a.cz * World.CHUNK_SIZE + World.CHUNK_SIZE * 0.5f - camZ;
