@@ -36,6 +36,10 @@ public final class ModLoader {
     public static final String EXTENSION = ".noxelmod";
     private static final String ENTRY = "main.noxel";
     private static final int TEXTURE_SIZE = 16;
+    // Protect the app from oversized or highly-compressed mod archives.
+    private static final int MAX_ARCHIVE_ENTRIES = 128;
+    private static final int MAX_ENTRY_BYTES = 1024 * 1024;
+    private static final int MAX_ARCHIVE_BYTES = 8 * 1024 * 1024;
     private static final List<String> KINDS = Arrays.asList(
             "block", "item", "recipe", "texture", "drop", "hardness", "passable", "scatter", "ore");
     private static final List<String> report = new ArrayList<>();
@@ -256,13 +260,21 @@ public final class ModLoader {
     /** Every .noxel file in the zip, keyed by file name without folders. */
     private static Map<String, String> readSources(File file) throws IOException {
         Map<String, String> out = new HashMap<>();
+        int entries = 0;
+        int totalBytes = 0;
         try (ZipInputStream zin = new ZipInputStream(new FileInputStream(file))) {
             ZipEntry e;
             while ((e = zin.getNextEntry()) != null) {
+                if (++entries > MAX_ARCHIVE_ENTRIES) throw new IOException("mod archive has too many entries");
                 String name = e.getName();
-                if (!e.isDirectory() && name.endsWith(".noxel")) {
-                    String bare = name.substring(name.lastIndexOf('/') + 1);
-                    out.put(bare, new String(readAll(zin), StandardCharsets.UTF_8));
+                if (!e.isDirectory()) {
+                    byte[] data = readBounded(zin, MAX_ENTRY_BYTES);
+                    totalBytes += data.length;
+                    if (totalBytes > MAX_ARCHIVE_BYTES) throw new IOException("mod archive is too large when unpacked");
+                    if (name.endsWith(".noxel")) {
+                        String bare = name.substring(name.lastIndexOf('/') + 1);
+                        out.put(bare, new String(data, StandardCharsets.UTF_8));
+                    }
                 }
                 zin.closeEntry();
             }
@@ -273,13 +285,21 @@ public final class ModLoader {
     /** Every non-script file in the zip (images), keyed by file name without folders. */
     private static Map<String, byte[]> readImages(File file) throws IOException {
         Map<String, byte[]> out = new HashMap<>();
+        int entries = 0;
+        int totalBytes = 0;
         try (ZipInputStream zin = new ZipInputStream(new FileInputStream(file))) {
             ZipEntry e;
             while ((e = zin.getNextEntry()) != null) {
+                if (++entries > MAX_ARCHIVE_ENTRIES) throw new IOException("mod archive has too many entries");
                 String name = e.getName();
-                if (!e.isDirectory() && !name.endsWith(".noxel")) {
-                    String bare = name.substring(name.lastIndexOf('/') + 1);
-                    out.put(bare, readAll(zin));
+                if (!e.isDirectory()) {
+                    byte[] data = readBounded(zin, MAX_ENTRY_BYTES);
+                    totalBytes += data.length;
+                    if (totalBytes > MAX_ARCHIVE_BYTES) throw new IOException("mod archive is too large when unpacked");
+                    if (!name.endsWith(".noxel")) {
+                        String bare = name.substring(name.lastIndexOf('/') + 1);
+                        out.put(bare, data);
+                    }
                 }
                 zin.closeEntry();
             }
@@ -287,11 +307,14 @@ public final class ModLoader {
         return out;
     }
 
-    private static byte[] readAll(InputStream in) throws IOException {
+    private static byte[] readBounded(InputStream in, int maxBytes) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         byte[] buf = new byte[4096];
         int n;
-        while ((n = in.read(buf)) != -1) bytes.write(buf, 0, n);
+        while ((n = in.read(buf)) != -1) {
+            if (bytes.size() + n > maxBytes) throw new IOException("mod archive entry exceeds the size limit");
+            bytes.write(buf, 0, n);
+        }
         return bytes.toByteArray();
     }
 }
