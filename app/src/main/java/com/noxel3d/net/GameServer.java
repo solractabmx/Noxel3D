@@ -21,6 +21,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class GameServer {
 
     private static final int HOST_ID = 0;
+    /** Hard cap: each accepted peer owns a dedicated socket thread. */
+    private static final int MAX_CONNECTIONS = 8;
 
     private final MultiplayerSession session;
     private final World world;
@@ -30,6 +32,7 @@ public final class GameServer {
     private final String hostName;
     private final Map<Integer, ClientConn> clients = new ConcurrentHashMap<>();
     private final AtomicInteger nextId = new AtomicInteger(1);
+    private final AtomicInteger activeConnections = new AtomicInteger();
     private volatile boolean running;
     private ServerSocket serverSocket;
 
@@ -58,6 +61,11 @@ public final class GameServer {
         while (running) {
             try {
                 Socket s = serverSocket.accept();
+                if (activeConnections.incrementAndGet() > MAX_CONNECTIONS) {
+                    activeConnections.decrementAndGet();
+                    s.close();
+                    continue;
+                }
                 s.setTcpNoDelay(true);
                 Thread t = new Thread(new ClientConn(s), "noxel-client");
                 t.setDaemon(true);
@@ -82,7 +90,7 @@ public final class GameServer {
     /** Sends one player's pose to everyone else. The host uses id 0. */
     /** Every two seconds the host tells the players it is still there. */
     private void keepAliveLoop() {
-        while (true) {
+        while (running) {
             try {
                 Thread.sleep(2000);
                 broadcast(o -> o.writeByte(Protocol.S_PING), -1);
@@ -242,6 +250,7 @@ public final class GameServer {
             } catch (IOException e) {
                 // player disconnected
             } finally {
+                activeConnections.decrementAndGet();
                 if (id != 0) {
                     clients.remove(id);
                     final int leaving = id;
