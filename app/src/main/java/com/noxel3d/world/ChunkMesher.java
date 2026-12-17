@@ -1,8 +1,8 @@
 package com.noxel3d.world;
 
 import java.util.List;
-
 import java.util.ArrayList;
+import java.util.Arrays;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -69,73 +69,138 @@ public final class ChunkMesher {
         return build(snapshot(world, cx, cz), cx, cz, hidden);
     }
 
-    /** CPU-only mesh build from immutable data; safe on worker threads. */
+    /** CPU-only greedy mesh build from immutable data; safe on worker threads. */
     public static MeshData build(Snapshot snapshot, int cx, int cz, int[] hidden) {
-        int originX = cx * World.CHUNK_SIZE;
-        int originZ = cz * World.CHUNK_SIZE;
-        byte[] b = snapshot.blocks.clone();
-
+        int originX = cx * World.CHUNK_SIZE, originZ = cz * World.CHUNK_SIZE;
+        byte[] blocks = snapshot.blocks.clone();
         if (hidden != null) {
-            int hx = hidden[0] - originX + 1;
-            int hy = hidden[1] - World.MIN_Y + 1;
-            int hz = hidden[2] - originZ + 1;
-            if (hx >= 0 && hx < W && hy >= 0 && hy < H && hz >= 0 && hz < D) {
-                b[index(hx, hy, hz)] = BlockType.AIR;
-            }
+            int hx = hidden[0] - originX + 1, hy = hidden[1] - World.MIN_Y + 1, hz = hidden[2] - originZ + 1;
+            if (hx >= 0 && hx < W && hy >= 0 && hy < H && hz >= 0 && hz < D) blocks[index(hx, hy, hz)] = BlockType.AIR;
         }
-
-        int[] offsets = new int[6];
-        for (int f = 0; f < 6; f++) {
-            int[] n = NORMALS[f];
-            offsets[f] = (n[1] * D + n[2]) * W + n[0];
-        }
-
-        int verts = 0;
-        for (int lx = 0; lx < World.CHUNK_SIZE; lx++) {
-            for (int ly = World.MIN_Y; ly <= World.MAX_Y; ly++) {
-                for (int lz = 0; lz < World.CHUNK_SIZE; lz++) {
-                    int i = index(lx + 1, ly - World.MIN_Y + 1, lz + 1);
-                    byte t = b[i];
-                    if (t == BlockType.AIR || BlockType.isFluid(t)) continue;
-                    if (BlockType.isCross(t)) {
-                        verts += 12;
-                        continue;
-                    }
-                    for (int f = 0; f < 6; f++) {
-                        byte nb = b[i + offsets[f]];
-                        if (seeThrough(nb) && !(nb == t && BlockType.isTransparent(t))) verts += 6;
-                    }
-                }
-            }
-        }
-
-        long floatCount = (long) verts * FLOATS_PER_VERTEX;
-        FloatBuffer fb = allocateMeshBuffer(floatCount);
-
-        for (int lx = 0; lx < World.CHUNK_SIZE; lx++) {
-            for (int ly = World.MIN_Y; ly <= World.MAX_Y; ly++) {
-                for (int lz = 0; lz < World.CHUNK_SIZE; lz++) {
-                    int i = index(lx + 1, ly - World.MIN_Y + 1, lz + 1);
-                    byte block = b[i];
-                    if (block == BlockType.AIR || BlockType.isFluid(block)) continue;
-                    int x = originX + lx;
-                    int z = originZ + lz;
-                    if (BlockType.isCross(block)) {
-                        emitBush(fb, x, ly, z);
-                        continue;
-                    }
-                    for (int f = 0; f < 6; f++) {
-                        byte nb = b[i + offsets[f]];
-                        if (seeThrough(nb) && !(nb == block && BlockType.isTransparent(block))) {
-                            emitFace(fb, x, ly, z, f, block);
-                        }
-                    }
-                }
-            }
-        }
-
+        int quads = countGreedyFaces(blocks);
+        int verts = Math.addExact(Math.multiplyExact(quads, 6), countCrossVertices(blocks));
+        FloatBuffer fb = allocateMeshBuffer((long) verts * FLOATS_PER_VERTEX);
+        emitGreedyFaces(fb, blocks, originX, originZ);
+        emitCrossBlocks(fb, blocks, originX, originZ);
         fb.flip();
         return new MeshData(fb, verts);
+    }
+
+    private static int countGreedyFaces(byte[] blocks) {
+        int count = 0;
+        for (int face = 0; face < 6; face++) {
+            int slices = face == 2 || face == 3 ? World.SIZE_Y : World.CHUNK_SIZE;
+            int height = face == 2 || face == 3 ? World.CHUNK_SIZE : World.SIZE_Y;
+            int[] mask = new int[World.CHUNK_SIZE * height];
+            for (int slice = 0; slice < slices; slice++) {
+                fillFaceMask(blocks, face, slice, mask);
+                count += consumeGreedyMask(mask, World.CHUNK_SIZE, height, null, face, slice, 0, 0, false);
+            }
+        }
+        return count;
+    }
+
+    private static int countCrossVertices(byte[] blocks) {
+        int count = 0;
+        for (int x = 0; x < World.CHUNK_SIZE; x++)
+            for (int y = 0; y < World.SIZE_Y; y++)
+                for (int z = 0; z < World.CHUNK_SIZE; z++)
+                    if (BlockType.isCross(blocks[index(x + 1, y + 1, z + 1)])) count += 12;
+        return count;
+    }
+
+    private static void emitGreedyFaces(FloatBuffer fb, byte[] blocks, int originX, int originZ) {
+        for (int face = 0; face < 6; face++) {
+            int slices = face == 2 || face == 3 ? World.SIZE_Y : World.CHUNK_SIZE;
+            int height = face == 2 || face == 3 ? World.CHUNK_SIZE : World.SIZE_Y;
+            int[] mask = new int[World.CHUNK_SIZE * height];
+            for (int slice = 0; slice < slices; slice++) {
+                fillFaceMask(blocks, face, slice, mask);
+                consumeGreedyMask(mask, World.CHUNK_SIZE, height, fb, face, slice, originX, originZ, true);
+            }
+        }
+    }
+
+    /** -1 means hidden; otherwise the atlas tile identifies merge-compatible faces. */
+    private static void fillFaceMask(byte[] blocks, int face, int slice, int[] mask) {
+        Arrays.fill(mask, -1);
+        int width = World.CHUNK_SIZE, height = face == 2 || face == 3 ? World.CHUNK_SIZE : World.SIZE_Y;
+        for (int v = 0; v < height; v++) for (int u = 0; u < width; u++) {
+            int lx, ly, lz;
+            if (face == 0 || face == 1) { lx = slice; ly = v; lz = u; }
+            else if (face == 2 || face == 3) { lx = u; ly = slice; lz = v; }
+            else { lx = u; ly = v; lz = slice; }
+            int at = index(lx + 1, ly + 1, lz + 1);
+            byte block = blocks[at];
+            if (block == BlockType.AIR || BlockType.isFluid(block) || BlockType.isCross(block)) continue;
+            int offset;
+            switch (face) {
+                case 0: offset = 1; break;
+                case 1: offset = -1; break;
+                case 2: offset = W * D; break;
+                case 3: offset = -W * D; break;
+                case 4: offset = W; break;
+                default: offset = -W;
+            }
+            byte neighbor = blocks[at + offset];
+            if (seeThrough(neighbor) && !(neighbor == block && BlockType.isTransparent(block)))
+                mask[v * width + u] = BlockType.tileFor(block, face);
+        }
+    }
+
+    /** Greedily merges equal atlas tiles into rectangles. */
+    private static int consumeGreedyMask(int[] mask, int width, int height, FloatBuffer fb,
+                                         int face, int slice, int originX, int originZ, boolean emit) {
+        int quads = 0;
+        for (int v = 0; v < height; v++) for (int u = 0; u < width; u++) {
+            int tile = mask[v * width + u];
+            if (tile < 0) continue;
+            int rw = 1;
+            while (u + rw < width && mask[v * width + u + rw] == tile) rw++;
+            int rh = 1;
+            boolean extend = true;
+            while (v + rh < height && extend) {
+                for (int x = 0; x < rw; x++) if (mask[(v + rh) * width + u + x] != tile) { extend = false; break; }
+                if (extend) rh++;
+            }
+            if (emit) emitGreedyFace(fb, face, slice, u, v, rw, rh, tile, originX, originZ);
+            for (int y = 0; y < rh; y++) Arrays.fill(mask, (v + y) * width + u, (v + y) * width + u + rw, -1);
+            quads++;
+        }
+        return quads;
+    }
+
+    private static void emitGreedyFace(FloatBuffer fb, int face, int slice, int u, int v,
+                                       int rw, int rh, int tile, int originX, int originZ) {
+        float planeX = originX + slice, planeY = World.MIN_Y + slice, planeZ = originZ + slice;
+        if (face == 0) planeX += 1f;
+        if (face == 2) planeY += 1f;
+        if (face == 4) planeZ += 1f;
+        float tileU = tile * (1f / BlockType.ATLAS_TILES);
+        for (int idx : QUAD_ORDER) {
+            float[] c = CORNERS[face][idx];
+            float x, y, z, tu, tv;
+            if (face == 0 || face == 1) {
+                x = planeX; y = World.MIN_Y + v + c[1] * rh; z = originZ + u + c[2] * rw;
+                tu = c[2] * rw; tv = (1f - c[1]) * rh;
+            } else if (face == 2 || face == 3) {
+                x = originX + u + c[0] * rw; y = planeY; z = originZ + v + c[2] * rh;
+                tu = c[0] * rw; tv = c[2] * rh;
+            } else {
+                x = originX + u + c[0] * rw; y = World.MIN_Y + v + c[1] * rh; z = planeZ;
+                tu = (1f - c[0]) * rw; tv = (1f - c[1]) * rh;
+            }
+            int[] n = NORMALS[face];
+            fb.put(x).put(y).put(z).put(n[0]).put(n[1]).put(n[2]).put(tu).put(tv).put(tileU);
+        }
+    }
+
+    private static void emitCrossBlocks(FloatBuffer fb, byte[] blocks, int originX, int originZ) {
+        for (int x = 0; x < World.CHUNK_SIZE; x++)
+            for (int y = 0; y < World.SIZE_Y; y++)
+                for (int z = 0; z < World.CHUNK_SIZE; z++)
+                    if (BlockType.isCross(blocks[index(x + 1, y + 1, z + 1)]))
+                        emitBush(fb, originX + x, World.MIN_Y + y, originZ + z);
     }
 
     /** Allocates a bounded native-order direct buffer without int-overflowing byte sizes. */
