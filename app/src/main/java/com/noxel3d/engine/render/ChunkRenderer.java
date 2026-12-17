@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit;
  */
 public final class ChunkRenderer {
 
-    private final int renderRadius;
+    private int renderRadius;
     private static final int BUILDS_PER_FRAME = 2;
     /** Also cap stale/discarded results so they cannot monopolize a frame. */
     private static final int MAX_MESH_RESULTS_PER_FRAME = 8;
@@ -74,7 +74,12 @@ public final class ChunkRenderer {
 
     public ChunkRenderer(World world, int renderRadius) {
         this.world = world;
-        this.renderRadius = Math.max(2, Math.min(4, renderRadius));
+        setRenderRadius(renderRadius);
+    }
+
+    /** GL-thread only: changes streaming, meshing and unload radius together. */
+    public void setRenderRadius(int radius) {
+        renderRadius = Math.max(2, Math.min(4, radius));
     }
 
     /** Hides one block from the mesh (it is drawn separately). Pass null to show it again. */
