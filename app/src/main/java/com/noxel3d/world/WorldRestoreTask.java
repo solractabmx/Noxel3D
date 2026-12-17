@@ -9,7 +9,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Restores saved block edits one chunk at a time. Terrain generation runs on a
- * worker; publishing chunks and applying edits happen on the UI/world thread.
+ * worker; publishing chunks and applying edits happen on the renderer's GL thread.
  */
 public final class WorldRestoreTask {
 
