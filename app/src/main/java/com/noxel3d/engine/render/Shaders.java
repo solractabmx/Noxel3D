@@ -34,6 +34,7 @@ public final class Shaders {
             "in vec2 vUv;\n" +
             "in float vDist;\n" +
             "uniform vec3 uSky;\n" +
+            "uniform vec2 uFogRange;\n" +
             "in vec3 vNormal;\n" +
             "uniform sampler2D uAtlas;\n" +
             "uniform vec3 uTint;\n" +
@@ -46,7 +47,7 @@ public final class Shaders {
             "  float diff = max(dot(normalize(vNormal), light), 0.0);\n" +
             "  float shade = uLighting > 0.5 ? 0.55 + 0.45 * diff : 0.8;\n" +
             "  vec3 col = tex.rgb * shade * uTint;\n" +
-            "  float fog = clamp((vDist - 40.0) / 26.0, 0.0, 1.0);\n" +
+            "  float fog = clamp((vDist - uFogRange.x) / max(1.0, uFogRange.y - uFogRange.x), 0.0, 1.0);\n" +
             "  outColor = vec4(mix(col, uSky, fog), 1.0);\n" +
             "}\n";
 
@@ -91,6 +92,7 @@ public final class Shaders {
             "in vec3 vWorld;\n" +
             "uniform sampler2D uAtlas;\n" +
             "uniform vec3 uSky;\n" +
+            "uniform vec2 uFogRange;\n" +
             "uniform vec3 uWaterTint;\n" +
             "uniform vec3 uLight;\n" +
             "uniform float uTopAlpha;\n" +
@@ -107,7 +109,7 @@ public final class Shaders {
             "  float ripple = sin(vWorld.x * 3.1 + uTime * uWaveSpeed) * sin(vWorld.z * 2.7 - uTime * uWaveSpeed * 0.8);\n" +
             "  float glint = pow(max(ripple, 0.0), 8.0) * uSpecular * step(0.5, n.y);\n" +
             "  col += glint;\n" +
-            "  float fog = clamp((vDist - 40.0) / 26.0, 0.0, 1.0);\n" +
+            "  float fog = clamp((vDist - uFogRange.x) / max(1.0, uFogRange.y - uFogRange.x), 0.0, 1.0);\n" +
             "  float a = n.y > 0.5 ? uTopAlpha : uSideAlpha;\n" +
             "  outColor = vec4(mix(col, uSky, fog), a);\n" +
             "}\n";
@@ -121,6 +123,7 @@ public final class Shaders {
             "in vec3 vNormal;\n" +
             "uniform sampler2D uAtlas;\n" +
             "uniform vec3 uSky;\n" +
+            "uniform vec2 uFogRange;\n" +
             "uniform vec3 uWaterTint;\n" +
             "uniform vec3 uLight;\n" +
             "uniform float uTopAlpha;\n" +
@@ -130,7 +133,7 @@ public final class Shaders {
             "  vec4 tex = texture(uAtlas, vUv);\n" +
             "  float diff = max(dot(normalize(vNormal), normalize(uLight)), 0.0);\n" +
             "  vec3 col = tex.rgb * uWaterTint * (0.6 + 0.4 * diff);\n" +
-            "  float fog = clamp((vDist - 40.0) / 26.0, 0.0, 1.0);\n" +
+            "  float fog = clamp((vDist - uFogRange.x) / max(1.0, uFogRange.y - uFogRange.x), 0.0, 1.0);\n" +
             "  float a = vNormal.y > 0.5 ? uTopAlpha : uSideAlpha;\n" +
             "  outColor = vec4(mix(col, uSky, fog), a);\n" +
             "}\n";
