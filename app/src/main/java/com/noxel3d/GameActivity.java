@@ -545,7 +545,8 @@ public class GameActivity extends Activity {
         findViewById(R.id.btn_pause_host).setOnClickListener(v -> hostFromPause());
         findViewById(R.id.btn_pause_debug).setOnClickListener(v -> restartWith(MODE_DEBUG, false));
 
-        LinearLayout pauseCard = (LinearLayout) pauseRoot.getChildAt(0);
+        android.widget.FrameLayout pauseContainer = (android.widget.FrameLayout) pauseRoot;
+        LinearLayout pauseCard = (LinearLayout) pauseContainer.getChildAt(0);
         android.widget.ScrollView pauseScroll = (android.widget.ScrollView) pauseCard.getChildAt(1);
         LinearLayout pauseItems = (LinearLayout) pauseScroll.getChildAt(0);
         performanceMenuItem = new TextView(this);
