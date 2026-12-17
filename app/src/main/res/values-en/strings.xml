@@ -3,7 +3,6 @@
     <string name="app_name">SolraCraft</string>
     <string name="brand_title">SolraCraft</string>
     <string name="tagline">A voxel sandbox</string>
-    <string name="tagline">A voxel sandbox to explore</string>
     <string name="new_world">New world</string>
     <string name="create_a_world">Create a world</string>
     <string name="my_worlds">My worlds</string>
@@ -116,6 +115,5 @@
     <string name="resume">Resume</string>
     <string name="mod_count">%1$d mod blocks and items in use</string>
     <string name="facing">Facing</string>
-    <string name="survival">SURVIVAL</string>
     <string name="lan_label">LAN</string>
 </resources>
