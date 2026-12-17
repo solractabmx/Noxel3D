@@ -405,7 +405,7 @@
                 android:tag="ui_button"
                 style="@style/PauseItem"
                 android:drawableStart="@drawable/ic_play"
-                android:text="Resume" />
+                android:text="@string/resume" />
 
             <TextView
                 android:id="@+id/btn_pause_mode"
