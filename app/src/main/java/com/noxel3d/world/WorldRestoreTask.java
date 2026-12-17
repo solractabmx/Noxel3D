@@ -19,18 +19,6 @@ public final class WorldRestoreTask {
         void onFinished(boolean completed);
     }
 
-    private static final class Edit {
-        final int x, y, z;
-        final byte type;
-
-        Edit(int x, int y, int z, byte type) {
-            this.x = x;
-            this.y = y;
-            this.z = z;
-            this.type = type;
-        }
-    }
-
     private final World world;
     private final Handler handler;
     private final Map<Long, Byte> source;
@@ -63,7 +51,7 @@ public final class WorldRestoreTask {
     }
 
     /** Applies at most 256 edits per UI callback, keeping large chunks responsive. */
-    private boolean postChunkBatch(Chunk generated, List<Edit> edits, int start,
+    private boolean postChunkBatch(Chunk generated, List<Long> edits, int start,
                                    CountDownLatch done, boolean installChunk) {
         return handler.post(() -> {
             if (cancelled) {
@@ -75,8 +63,11 @@ public final class WorldRestoreTask {
                 synchronized (world) {
                     if (installChunk) world.installGeneratedChunk(generated);
                     for (int i = start; i < end; i++) {
-                        Edit edit = edits.get(i);
-                        world.set(edit.x, edit.y, edit.z, edit.type);
+                        Long key = edits.get(i);
+                        Byte type = source.get(key);
+                        if (type != null) {
+                            world.set(World.keyX(key), World.keyY(key), World.keyZ(key), type);
+                        }
                     }
                 }
                 if (end < edits.size()) {
@@ -98,7 +89,7 @@ public final class WorldRestoreTask {
     private void run() {
         boolean completed = false;
         try {
-            Map<Long, List<Edit>> byChunk = new HashMap<>();
+            Map<Long, List<Long>> byChunk = new HashMap<>();
             for (Map.Entry<Long, Byte> entry : source.entrySet()) {
                 if (cancelled) return;
                 long key = entry.getKey();
@@ -106,15 +97,15 @@ public final class WorldRestoreTask {
                 int y = World.keyY(key);
                 int z = World.keyZ(key);
                 long chunkKey = World.chunkKey(World.chunkCoord(x), World.chunkCoord(z));
-                List<Edit> list = byChunk.get(chunkKey);
+                List<Long> list = byChunk.get(chunkKey);
                 if (list == null) {
                     list = new ArrayList<>();
                     byChunk.put(chunkKey, list);
                 }
-                list.add(new Edit(x, y, z, entry.getValue()));
+                list.add(entry.getKey());
             }
 
-            for (Map.Entry<Long, List<Edit>> group : byChunk.entrySet()) {
+            for (Map.Entry<Long, List<Long>> group : byChunk.entrySet()) {
                 if (cancelled) return;
                 int cx = (int) (group.getKey() >> 32);
                 int cz = (int) (long) group.getKey();
