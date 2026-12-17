@@ -139,58 +139,91 @@ public final class World {
         }
     }
 
+    /** DDA ray traversal modes. */
+    private static final int RAY_ANY = 0;
+    private static final int RAY_SOLID = 1;
+    private static final int RAY_PLACE = 2;
+
     /**
-     * Ray test for placing blocks. Returns {hitX, hitY, hitZ, emptyX, emptyY, emptyZ}:
-     * the solid block hit and the empty cell just in front of it, or null.
+     * Traverses voxel boundaries instead of sampling every 0.05 world units.
+     * Direction is not normalized here, preserving the old maxDist parameter semantics.
      */
-    public int[] raycastPlace(float ox, float oy, float oz, float dx, float dy, float dz, float maxDist) {
-        float step = 0.05f;
-        boolean hasPrev = false;
-        int prevX = 0, prevY = 0, prevZ = 0;
-        int lastX = Integer.MIN_VALUE, lastY = 0, lastZ = 0;
-        for (float t = 0f; t <= maxDist; t += step) {
-            int x = (int) Math.floor(ox + dx * t);
-            int y = (int) Math.floor(oy + dy * t);
-            int z = (int) Math.floor(oz + dz * t);
-            if (x == lastX && y == lastY && z == lastZ) continue;
-            lastX = x;
-            lastY = y;
-            lastZ = z;
-            byte hitType = get(x, y, z);
-            if (hitType != BlockType.AIR) {
-                if (!hasPrev) return null;
-                return new int[]{x, y, z, prevX, prevY, prevZ};
+    private int[] raycast(float ox, float oy, float oz,
+                          float dx, float dy, float dz,
+                          float maxDist, int mode) {
+        if (!Float.isFinite(ox) || !Float.isFinite(oy) || !Float.isFinite(oz)
+                || !Float.isFinite(dx) || !Float.isFinite(dy) || !Float.isFinite(dz)
+                || !Float.isFinite(maxDist) || maxDist < 0f
+                || (dx == 0f && dy == 0f && dz == 0f)) {
+            return null;
+        }
+
+        int x = (int) Math.floor(ox);
+        int y = (int) Math.floor(oy);
+        int z = (int) Math.floor(oz);
+        int stepX = dx > 0f ? 1 : dx < 0f ? -1 : 0;
+        int stepY = dy > 0f ? 1 : dy < 0f ? -1 : 0;
+        int stepZ = dz > 0f ? 1 : dz < 0f ? -1 : 0;
+
+        double deltaX = stepX == 0 ? Double.POSITIVE_INFINITY : Math.abs(1.0 / dx);
+        double deltaY = stepY == 0 ? Double.POSITIVE_INFINITY : Math.abs(1.0 / dy);
+        double deltaZ = stepZ == 0 ? Double.POSITIVE_INFINITY : Math.abs(1.0 / dz);
+        double maxX = stepX > 0 ? (x + 1.0 - ox) / dx
+                : stepX < 0 ? (ox - x) / -dx : Double.POSITIVE_INFINITY;
+        double maxY = stepY > 0 ? (y + 1.0 - oy) / dy
+                : stepY < 0 ? (oy - y) / -dy : Double.POSITIVE_INFINITY;
+        double maxZ = stepZ > 0 ? (z + 1.0 - oz) / dz
+                : stepZ < 0 ? (oz - z) / -dz : Double.POSITIVE_INFINITY;
+
+        int prevX = x, prevY = y, prevZ = z;
+        boolean first = true;
+        while (true) {
+            byte type = get(x, y, z);
+            boolean hit = type != BlockType.AIR
+                    && (mode != RAY_SOLID || !BlockType.isFluid(type));
+            if (hit) {
+                if (mode == RAY_PLACE) {
+                    if (first) return null;
+                    return new int[]{x, y, z, prevX, prevY, prevZ};
+                }
+                return new int[]{x, y, z};
             }
-            hasPrev = true;
+
+            first = false;
             prevX = x;
             prevY = y;
             prevZ = z;
+
+            double next = Math.min(maxX, Math.min(maxY, maxZ));
+            if (next > maxDist || Double.isInfinite(next)) return null;
+
+            // Advance one axis per iteration; this also checks edge/corner-adjacent cells.
+            if (maxX <= maxY && maxX <= maxZ) {
+                x += stepX;
+                maxX += deltaX;
+            } else if (maxY <= maxZ) {
+                y += stepY;
+                maxY += deltaY;
+            } else {
+                z += stepZ;
+                maxZ += deltaZ;
+            }
         }
-        return null;
     }
 
-    /** The first non-air block along the ray, water included. Used for tapping. */
+    /** Ray test for placing blocks. Returns hit cell and previous empty cell. */
+    public int[] raycastPlace(float ox, float oy, float oz, float dx, float dy, float dz, float maxDist) {
+        return raycast(ox, oy, oz, dx, dy, dz, maxDist, RAY_PLACE);
+    }
+
+    /** First non-air block along the ray, water included. */
     public int[] raycastAny(float ox, float oy, float oz, float dx, float dy, float dz, float maxDist) {
-        float step = 0.05f;
-        for (float t = 0f; t <= maxDist; t += step) {
-            int x = (int) Math.floor(ox + dx * t);
-            int y = (int) Math.floor(oy + dy * t);
-            int z = (int) Math.floor(oz + dz * t);
-            if (get(x, y, z) != BlockType.AIR) return new int[]{x, y, z};
-        }
-        return null;
+        return raycast(ox, oy, oz, dx, dy, dz, maxDist, RAY_ANY);
     }
 
-    /** Returns the first solid block hit along the ray, or null. */
+    /** First solid block along the ray, excluding fluids. */
     public int[] raycastSolid(float ox, float oy, float oz, float dx, float dy, float dz, float maxDist) {
-        float step = 0.05f;
-        for (float t = 0f; t <= maxDist; t += step) {
-            int x = (int) Math.floor(ox + dx * t);
-            int y = (int) Math.floor(oy + dy * t);
-            int z = (int) Math.floor(oz + dz * t);
-            byte type = get(x, y, z);
-            if (type != BlockType.AIR && !BlockType.isFluid(type)) return new int[]{x, y, z};
-        }
-        return null;
+        return raycast(ox, oy, oz, dx, dy, dz, maxDist, RAY_SOLID);
     }
+
 }
