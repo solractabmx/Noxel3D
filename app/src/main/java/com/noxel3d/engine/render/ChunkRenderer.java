@@ -43,6 +43,7 @@ public final class ChunkRenderer {
     private final Map<Long, WaterMesh> waters = new HashMap<>();
     /** Requested level for each chunk; prevents repeated retries when safety checks fall back to LOD0. */
     private final Map<Long, Integer> meshRequestedLevels = new HashMap<>();
+    private final Map<Long, Long> lod0BaselineVertices = new HashMap<>();
     private int[] hidden;
 
     private final ThreadPoolExecutor workers = new ThreadPoolExecutor(
@@ -77,15 +78,17 @@ public final class ChunkRenderer {
         final long revision;
         final int requestedLevel;
         final int lodLevel;
+        final long lod0BaselineVertices;
         final MeshData solid, objects, water;
 
         MeshResult(int cx, int cz, long revision, int requestedLevel, int lodLevel,
-                   MeshData solid, MeshData objects, MeshData water) {
+                   long lod0BaselineVertices, MeshData solid, MeshData objects, MeshData water) {
             this.cx = cx;
             this.cz = cz;
             this.revision = revision;
             this.requestedLevel = requestedLevel;
             this.lodLevel = lodLevel;
+            this.lod0BaselineVertices = lod0BaselineVertices;
             this.solid = solid;
             this.objects = objects;
             this.water = water;
@@ -160,6 +163,7 @@ public final class ChunkRenderer {
                 oversizedMeshes.remove(key);
                 meshRevisions.remove(key);
                 meshRequestedLevels.remove(key);
+                lod0BaselineVertices.remove(key);
             }
         }
 
@@ -311,6 +315,8 @@ public final class ChunkRenderer {
                     }
                     MeshData objects = parts.objects;
                     MeshData water = ChunkMesher.buildWater(snapshot, cx, cz);
+                    long lod0BaselineVertices = (long) parts.terrain.vertexCount
+                            + objects.vertexCount + water.vertexCount;
                     if (performanceEnabled) {
                         meshBuildNanos.addAndGet(System.nanoTime() - buildStarted);
                         meshBuildSamples.incrementAndGet();
@@ -320,7 +326,7 @@ public final class ChunkRenderer {
                     }
                     if (!shutDown && !Thread.currentThread().isInterrupted()) {
                         if (!completedMeshes.offer(new MeshResult(cx, cz, revision,
-                                requestedLevel, resolvedLod, solid, objects, water))) {
+                                requestedLevel, resolvedLod, lod0BaselineVertices, solid, objects, water))) {
                             pendingMeshes.remove(key);
                             dirtyMeshes.add(key);
                         }
@@ -382,6 +388,7 @@ public final class ChunkRenderer {
                 dirtyMeshes.add(key);
                 continue;
             }
+            lod0BaselineVertices.put(key, result.lod0BaselineVertices);
             ChunkMesh newSolid = new ChunkMesh(result.solid, result.cx, result.cz,
                     result.lodLevel, result.requestedLevel);
             ChunkMesh newObjects = new ChunkMesh(result.objects, result.cx, result.cz);
@@ -403,24 +410,27 @@ public final class ChunkRenderer {
         long now = System.nanoTime();
         if (now < nextPerformanceUpdateNanos) return;
         nextPerformanceUpdateNanos = now + 500_000_000L;
-        int lod0 = 0, lod1 = 0, lod2 = 0, vertices = 0;
+        int lod0 = 0, lod1 = 0, lod2 = 0;
+        long vertices = 0L, baselineVertices = 0L;
         long gpuBytes = 0L;
         for (ChunkMesh mesh : meshes.values()) {
             if (mesh.lodLevel == 0) lod0++;
             else if (mesh.lodLevel == 1) lod1++;
             else if (mesh.lodLevel == 2) lod2++;
             vertices += mesh.vertexCount();
+            baselineVertices += lod0BaselineVertices.getOrDefault(World.chunkKey(mesh.cx, mesh.cz), (long) mesh.vertexCount());
             gpuBytes += mesh.gpuBytes();
             ChunkMesh objects = objectMeshes.get(World.chunkKey(mesh.cx, mesh.cz));
             if (objects != null) { vertices += objects.vertexCount(); gpuBytes += objects.gpuBytes(); }
             WaterMesh water = waters.get(World.chunkKey(mesh.cx, mesh.cz));
             if (water != null) { vertices += water.vertexCount(); gpuBytes += water.gpuBytes(); }
         }
+        double reduction = baselineVertices <= 0L ? 0d : (1d - (double) vertices / baselineVertices) * 100d;
         long samples = meshBuildSamples.get();
         double avgMs = samples == 0 ? 0d : meshBuildNanos.get() / 1_000_000d / samples;
         performanceSnapshot = String.format(java.util.Locale.US,
                 "SOLRACRAFT PERFORMANCE\nFPS: see counter  |  frame budget: 16.7 ms\nChunks: %d  (LOD0 %d / LOD1 %d / LOD2 %d)\nVertices: %,d\nMesh memory: %.2f MB (GPU buffer estimate)\nPending: chunks %d / meshes %d / results %d\nMesh build average: %.2f ms\nStale results: %d  |  LOD fallbacks: %d\nRender radius: %d chunks",
-                meshes.size(), lod0, lod1, lod2, vertices, gpuBytes / 1048576d,
+                meshes.size(), lod0, lod1, lod2, vertices, reduction, gpuBytes / 1048576d,
                 pendingGeneration.size(), pendingMeshes.size(), completedMeshes.size(),
                 avgMs, staleMeshResults.get(), lodFallbacks.get(), renderRadius);
     }
@@ -499,6 +509,7 @@ public final class ChunkRenderer {
         meshes.clear();
         objectMeshes.clear();
         waters.clear();
+        lod0BaselineVertices.clear();
         waterDrawOrder.clear();
     }
 
