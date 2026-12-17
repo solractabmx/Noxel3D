@@ -1226,6 +1226,7 @@ public class GameActivity extends Activity {
         if (d == null) {
             savedTypes = inventory.typesCopy();
             savedCounts = inventory.countsCopy();
+            savedWear = inventory.wearCopy();
             return;
         }
         for (Map.Entry<Long, Byte> e : d.edits.entrySet()) {
@@ -1234,7 +1235,7 @@ public class GameActivity extends Activity {
         }
         savedTypes = d.types;
         savedCounts = d.counts;
-        savedWear = d.wear;
+        savedWear = d.wear != null ? d.wear : inventory.wearCopy();
         if (!inventory.isCreative()) inventory.restore(d.types, d.counts);
         if (d != null && !inventory.isCreative()) inventory.restoreWear(d.wear);
         if (d != null) {
