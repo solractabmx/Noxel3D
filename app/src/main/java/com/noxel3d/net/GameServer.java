@@ -67,6 +67,8 @@ public final class GameServer {
                     continue;
                 }
                 s.setTcpNoDelay(true);
+                // Prevent idle peers from occupying all connection slots before handshaking.
+                s.setSoTimeout(10_000);
                 Thread t = new Thread(new ClientConn(s), "noxel-client");
                 t.setDaemon(true);
                 t.start();
@@ -189,6 +191,7 @@ public final class GameServer {
 
                 if (in.readByte() != Protocol.C_HELLO) return;
                 String name = in.readUTF();
+                socket.setSoTimeout(0);
                 if (name.length() > 24) name = name.substring(0, 24);
 
                 id = nextId.getAndIncrement();
