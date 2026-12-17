@@ -138,20 +138,37 @@ public final class GameServer {
     }
 
     private void sendWelcome(ClientConn c, Map<Long, Byte> edits) {
+        final int total = edits.size();
+        final int batches = (total + Protocol.MAX_SYNC_BATCH_EDITS - 1)
+                / Protocol.MAX_SYNC_BATCH_EDITS;
         c.send(o -> {
             o.writeByte(Protocol.S_WELCOME);
             o.writeInt(c.id);
             o.writeUTF(worldName);
             o.writeUTF(modeKey);
             o.writeLong(seed);
-            o.writeInt(edits.size());
-            for (Map.Entry<Long, Byte> e : edits.entrySet()) {
-                o.writeInt(World.keyX(e.getKey()));
-                o.writeInt(World.keyY(e.getKey()));
-                o.writeInt(World.keyZ(e.getKey()));
-                o.writeByte(e.getValue());
-            }
+            o.writeInt(total);
+            o.writeInt(batches);
         });
+
+        java.util.Iterator<Map.Entry<Long, Byte>> iterator = edits.entrySet().iterator();
+        for (int batch = 0; batch < batches; batch++) {
+            final int batchIndex = batch;
+            final int entries = Math.min(Protocol.MAX_SYNC_BATCH_EDITS,
+                    total - batch * Protocol.MAX_SYNC_BATCH_EDITS);
+            c.send(o -> {
+                o.writeByte(Protocol.S_WORLD_BATCH);
+                o.writeInt(batchIndex);
+                o.writeInt(entries);
+                for (int i = 0; i < entries; i++) {
+                    Map.Entry<Long, Byte> e = iterator.next();
+                    o.writeInt(World.keyX(e.getKey()));
+                    o.writeInt(World.keyY(e.getKey()));
+                    o.writeInt(World.keyZ(e.getKey()));
+                    o.writeByte(e.getValue());
+                }
+            });
+        }
         c.send(o -> {
             o.writeByte(Protocol.S_PLAYER_JOIN);
             o.writeInt(HOST_ID);
@@ -205,8 +222,7 @@ public final class GameServer {
                 }
                 Map<Long, Byte> initialEdits = world.editsSnapshot();
                 if (initialEdits.size() > Protocol.MAX_SYNC_EDITS) {
-                    // The current protocol sends the initial snapshot as one bounded message.
-                    // Refuse oversized worlds rather than exhausting the joining device's memory.
+                    // Keep the complete transfer bounded even though it is split into packets.
                     return;
                 }
                 id = nextId.getAndIncrement();
