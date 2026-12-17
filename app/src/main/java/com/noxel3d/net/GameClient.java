@@ -110,6 +110,7 @@ public final class GameClient {
         } catch (IOException e) {
             // disconnected, or no message from the host for too long
         } finally {
+            close();
             session.post(() -> session.players().clear());
         }
     }
