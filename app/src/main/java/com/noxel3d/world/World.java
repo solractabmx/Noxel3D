@@ -8,8 +8,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Infinite voxel world stored as chunks. Chunks are generated on first access.
  * Chunks the player has edited are kept in memory. Every block change is also
- * recorded so it can be sent to other players. Use from the GL thread only,
- * except editsSnapshot() which is safe from other threads.
+ * recorded so it can be sent to other players. World mutation stays on the GL thread;
+ * copyChunkRegion() provides a synchronized immutable snapshot for mesh workers.
  */
 public final class World {
 
