@@ -1,7 +1,5 @@
 package com.noxel3d.world;
 
-import android.os.Handler;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -19,17 +17,22 @@ public final class WorldRestoreTask {
         void onFinished(boolean completed);
     }
 
+    /** Schedules a world mutation on the renderer's owning thread. */
+    public interface Dispatcher {
+        boolean post(Runnable task);
+    }
+
     private final World world;
-    private final Handler handler;
+    private final Dispatcher dispatcher;
     private final Map<Long, Byte> source;
     private final Listener listener;
     private volatile boolean cancelled;
     private Thread worker;
 
-    public WorldRestoreTask(World world, Handler handler, Map<Long, Byte> edits,
+    public WorldRestoreTask(World world, Dispatcher dispatcher, Map<Long, Byte> edits,
                             Listener listener) {
         this.world = world;
-        this.handler = handler;
+        this.dispatcher = dispatcher;
         this.source = edits;
         this.listener = listener;
     }
@@ -53,7 +56,7 @@ public final class WorldRestoreTask {
     /** Applies at most 256 edits per UI callback, keeping large chunks responsive. */
     private boolean postChunkBatch(Chunk generated, List<Long> edits, int start,
                                    CountDownLatch done, boolean installChunk) {
-        return handler.post(() -> {
+        return dispatcher.post(() -> {
             if (cancelled) {
                 done.countDown();
                 return;
@@ -125,7 +128,7 @@ public final class WorldRestoreTask {
         } finally {
             if (!cancelled && listener != null) {
                 final boolean result = completed;
-                handler.post(() -> listener.onFinished(result));
+                dispatcher.post(() -> listener.onFinished(result));
             }
         }
     }
