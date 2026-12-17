@@ -212,71 +212,146 @@ public final class ChunkMesher {
                                           int originX, int originZ,
                                           int[][] heights, byte[][] tops) {
         int size = World.CHUNK_SIZE;
+
+        // At a corner, the two edge transitions and the diagonal neighbor must
+        // agree on the lower endpoint. Otherwise their wall polygons would meet
+        // with different heights and could leave a rasterization crack.
+        validateLodCorners(snapshot, originX, originZ, heights);
+
         for (int i = 0; i < size; i++) {
-            // West (-X), neighboring column x = originX - 1.
-            emitBoundaryWall(fb, snapshot, originX, originZ, 1,
-                    originX - 1, originZ + i, originX - 1, originZ + Math.min(i + 1, size - 1),
+            // West (-X): the neighbor is one block outside this chunk.
+            emitBoundaryWall(fb, originX, originZ + i, false, 1,
                     heights[0][i], heights[0][i + 1],
-                    tops[0][i], tops[0][i + 1], false);
-            // East (+X), neighboring column x = originX + size.
-            emitBoundaryWall(fb, snapshot, originX + size, originZ, 0,
-                    originX + size, originZ + i, originX + size, originZ + Math.min(i + 1, size - 1),
+                    tops[0][i], tops[0][i + 1],
+                    surfaceHeight(snapshot, originX - 1, originZ + i),
+                    surfaceHeight(snapshot, originX - 1, originZ + i + 1));
+            // East (+X).
+            emitBoundaryWall(fb, originX + size, originZ + i, false, 0,
                     heights[size][i], heights[size][i + 1],
-                    tops[size][i], tops[size][i + 1], false);
-            // North (-Z), neighboring column z = originZ - 1.
-            emitBoundaryWall(fb, snapshot, originX, originZ, 5,
-                    originX + i, originZ - 1, originX + Math.min(i + 1, size - 1), originZ - 1,
+                    tops[size][i], tops[size][i + 1],
+                    surfaceHeight(snapshot, originX + size, originZ + i),
+                    surfaceHeight(snapshot, originX + size, originZ + i + 1));
+            // North (-Z).
+            emitBoundaryWall(fb, originX + i, originZ, true, 5,
                     heights[i][0], heights[i + 1][0],
-                    tops[i][0], tops[i + 1][0], true);
-            // South (+Z), neighboring column z = originZ + size.
-            emitBoundaryWall(fb, snapshot, originX, originZ + size, 4,
-                    originX + i, originZ + size, originX + Math.min(i + 1, size - 1), originZ + size,
+                    tops[i][0], tops[i + 1][0],
+                    surfaceHeight(snapshot, originX + i, originZ - 1),
+                    surfaceHeight(snapshot, originX + i + 1, originZ - 1));
+            // South (+Z).
+            emitBoundaryWall(fb, originX + i, originZ + size, true, 4,
                     heights[i][size], heights[i + 1][size],
-                    tops[i][size], tops[i + 1][size], true);
+                    tops[i][size], tops[i + 1][size],
+                    surfaceHeight(snapshot, originX + i, originZ + size),
+                    surfaceHeight(snapshot, originX + i + 1, originZ + size));
         }
     }
 
-    private static void emitBoundaryWall(FloatBuffer fb, Snapshot snapshot,
-                                         int planeX, int planeZ, int face,
-                                         int neighborAX, int neighborAZ,
-                                         int neighborBX, int neighborBZ,
-                                         int ownA, int ownB, byte blockA, byte blockB,
-                                         boolean alongX) {
-        int neighborA = findSurfaceY(snapshot, neighborAX, neighborAZ) + 1;
-        int neighborB = findSurfaceY(snapshot, neighborBX, neighborBZ) + 1;
-        // The outer edge must be flat for this first stitching pass. A stepped or
-        // changing profile needs a finer transition mesh, so it safely falls back.
-        if (ownA != ownB || neighborA != neighborB) {
-            throw new IllegalStateException("LOD boundary profile is not flat; keep chunk at LOD0");
+    private static int surfaceHeight(Snapshot snapshot, int x, int z) {
+        return findSurfaceY(snapshot, x, z) + 1;
+    }
+
+    private static void validateLodCorners(Snapshot snapshot, int originX, int originZ,
+                                           int[][] heights) {
+        int size = World.CHUNK_SIZE;
+        validateLodCorner(snapshot, originX, originZ, heights[0][0],
+                originX - 1, originZ, originX, originZ - 1,
+                originX - 1, originZ - 1);
+        validateLodCorner(snapshot, originX + size, originZ, heights[size][0],
+                originX + size, originZ, originX + size - 1, originZ - 1,
+                originX + size, originZ - 1);
+        validateLodCorner(snapshot, originX, originZ + size, heights[0][size],
+                originX - 1, originZ + size, originX, originZ + size,
+                originX - 1, originZ + size);
+        validateLodCorner(snapshot, originX + size, originZ + size, heights[size][size],
+                originX + size, originZ + size, originX + size, originZ + size,
+                originX + size, originZ + size);
+    }
+
+    private static void validateLodCorner(Snapshot snapshot, int x, int z, int ownHeight,
+                                          int sideAX, int sideAZ, int sideBX, int sideBZ,
+                                          int diagonalX, int diagonalZ) {
+        int sideA = surfaceHeight(snapshot, sideAX, sideAZ);
+        int sideB = surfaceHeight(snapshot, sideBX, sideBZ);
+        int diagonal = surfaceHeight(snapshot, diagonalX, diagonalZ);
+        if (sideA != sideB || sideA != diagonal) {
+            throw new IllegalStateException("LOD corner neighbors disagree; keep chunk at LOD0");
         }
-        if (ownA == neighborA) return;
-        if (ownA < neighborA) return;
+        // Keep the parameter explicit: it documents the shared corner height
+        // used by both adjoining edge strips and catches malformed samples.
+        if (ownHeight < World.MIN_Y || ownHeight > World.MAX_Y + 1) {
+            throw new IllegalStateException("LOD corner height is outside world bounds");
+        }
+    }
+
+    private static void emitBoundaryWall(FloatBuffer fb, int planeX, int planeZ,
+                                         boolean alongX, int face,
+                                         int ownA, int ownB, byte blockA, byte blockB,
+                                         int neighborA, int neighborB) {
+        int diffA = ownA - neighborA;
+        int diffB = ownB - neighborB;
+        if (diffA <= 0 && diffB <= 0) return;
 
         float ax = planeX;
         float az = planeZ;
         float bx = alongX ? planeX + 1f : planeX;
         float bz = alongX ? planeZ : planeZ + 1f;
+        float[] lowA = {ax, neighborA, az};
+        float[] highA = {ax, ownA, az};
+        float[] lowB = {bx, neighborB, bz};
+        float[] highB = {bx, ownB, bz};
 
-        int lowA = neighborA, lowB = neighborB;
-        int highA = ownA, highB = ownB;
-        float[] v0 = {ax, lowA, az};
-        float[] v1 = {ax, highA, az};
-        float[] v2 = {bx, highB, bz};
-        float[] v3 = {bx, lowB, bz};
-        if (face == 1 || face == 4) {
-            emitWallVertex(fb, v0, face, blockA, 0f, 1f);
-            emitWallVertex(fb, v3, face, blockB, 1f, 1f);
-            emitWallVertex(fb, v2, face, blockB, 1f, 0f);
-            emitWallVertex(fb, v0, face, blockA, 0f, 1f);
-            emitWallVertex(fb, v2, face, blockB, 1f, 0f);
-            emitWallVertex(fb, v1, face, blockA, 0f, 0f);
+        if (diffA >= 0 && diffB >= 0) {
+            emitWallQuad(fb, lowA, highA, highB, lowB, face, blockA, blockB);
+            return;
+        }
+
+        // The two terrain profiles cross inside this one-block edge segment.
+        // Split at their exact linear intersection and emit only the triangle
+        // belonging to the side on which this chunk is higher.
+        float t = (float) diffA / (float) (diffA - diffB);
+        float ix = ax + (bx - ax) * t;
+        float iz = az + (bz - az) * t;
+        float iy = neighborA + (neighborB - neighborA) * t;
+        float[] intersection = {ix, iy, iz};
+        if (diffA > 0) {
+            emitWallTriangle(fb, lowA, highA, intersection, face,
+                    blockA, blockA, blockB);
         } else {
-            emitWallVertex(fb, v0, face, blockA, 0f, 1f);
-            emitWallVertex(fb, v1, face, blockA, 0f, 0f);
-            emitWallVertex(fb, v2, face, blockB, 1f, 0f);
-            emitWallVertex(fb, v0, face, blockA, 0f, 1f);
-            emitWallVertex(fb, v2, face, blockB, 1f, 0f);
-            emitWallVertex(fb, v3, face, blockB, 1f, 1f);
+            emitWallTriangle(fb, intersection, highB, lowB, face,
+                    blockA, blockB, blockB);
+        }
+    }
+
+    private static void emitWallQuad(FloatBuffer fb, float[] lowA, float[] highA,
+                                     float[] highB, float[] lowB, int face,
+                                     byte blockA, byte blockB) {
+        if (face == 1 || face == 4) {
+            emitWallVertex(fb, lowA, face, blockA, 0f, 1f);
+            emitWallVertex(fb, lowB, face, blockB, 1f, 1f);
+            emitWallVertex(fb, highB, face, blockB, 1f, 0f);
+            emitWallVertex(fb, lowA, face, blockA, 0f, 1f);
+            emitWallVertex(fb, highB, face, blockB, 1f, 0f);
+            emitWallVertex(fb, highA, face, blockA, 0f, 0f);
+        } else {
+            emitWallVertex(fb, lowA, face, blockA, 0f, 1f);
+            emitWallVertex(fb, highA, face, blockA, 0f, 0f);
+            emitWallVertex(fb, highB, face, blockB, 1f, 0f);
+            emitWallVertex(fb, lowA, face, blockA, 0f, 1f);
+            emitWallVertex(fb, highB, face, blockB, 1f, 0f);
+            emitWallVertex(fb, lowB, face, blockB, 1f, 1f);
+        }
+    }
+
+    private static void emitWallTriangle(FloatBuffer fb, float[] a, float[] b, float[] c,
+                                         int face, byte blockA, byte blockB, byte blockC) {
+        if (face == 1 || face == 4) {
+            emitWallVertex(fb, a, face, blockA, 0f, 1f);
+            emitWallVertex(fb, c, face, blockC, 1f, 0f);
+            emitWallVertex(fb, b, face, blockB, 0f, 0f);
+        } else {
+            emitWallVertex(fb, a, face, blockA, 0f, 1f);
+            emitWallVertex(fb, b, face, blockB, 0f, 0f);
+            emitWallVertex(fb, c, face, blockC, 1f, 0f);
         }
     }
 
