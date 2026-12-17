@@ -361,7 +361,6 @@ public final class ChunkRenderer {
         if (shutDown) return;
         shutDown = true;
         workers.shutdownNow();
-        waterDrawOrder.clear();
         generatedChunks.clear();
         completedMeshes.clear();
         pendingGeneration.clear();
