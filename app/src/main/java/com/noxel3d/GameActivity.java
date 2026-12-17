@@ -229,7 +229,7 @@ public class GameActivity extends Activity {
                 findViewById(R.id.btn_descend));
 
         if (walking) {
-            ((ImageButton) findViewById(R.id.btn_rise)).setContentDescription("Jump");
+            ((ImageButton) findViewById(R.id.btn_rise)).setContentDescription(getString(R.string.jump));
             findViewById(R.id.btn_descend).setVisibility(View.GONE);
         }
 
@@ -287,7 +287,7 @@ public class GameActivity extends Activity {
 
         String joinHost = in.getStringExtra(EXTRA_JOIN_HOST);
         if (joinHost != null) {
-            hud.setText("Connecting to " + joinHost + "...");
+            hud.setText(getString(R.string.connecting_to, joinHost));
             joinGame(joinHost, in.getIntExtra(EXTRA_JOIN_PORT, Protocol.GAME_PORT));
             return;
         }
@@ -320,10 +320,10 @@ public class GameActivity extends Activity {
                 s.start();
             } catch (IOException e) {
                 runOnUiThread(() -> Toast.makeText(GameActivity.this,
-                        "Could not open the LAN port. Is another host running?", Toast.LENGTH_LONG).show());
+                        getString(R.string.lan_port_error), Toast.LENGTH_LONG).show());
             } catch (RuntimeException e) {
                 runOnUiThread(() -> Toast.makeText(GameActivity.this,
-                        "Hosting failed: " + e.getMessage(), Toast.LENGTH_LONG).show());
+                        getString(R.string.hosting_failed, e.getMessage()), Toast.LENGTH_LONG).show());
             }
         }, "noxel-host-start").start();
     }
@@ -346,8 +346,8 @@ public class GameActivity extends Activity {
                 });
             } catch (IOException e) {
                 runOnUiThread(() -> {
-                    hud.setText("Could not connect to " + host);
-                    Toast.makeText(this, "Could not connect. Check that both devices are on the same Wi-Fi.",
+                    hud.setText(getString(R.string.could_not_connect_to, host));
+                    Toast.makeText(this, getString(R.string.could_not_connect),
                             Toast.LENGTH_LONG).show();
                 });
             }
@@ -438,7 +438,7 @@ public class GameActivity extends Activity {
 
     /** Tells the player a goal was reached. Called from the rendering thread. */
     private void journeyUnlocked(String title) {
-        runOnUiThread(() -> Toast.makeText(this, "Journey: " + title, Toast.LENGTH_LONG).show());
+        runOnUiThread(() -> Toast.makeText(this, getString(R.string.journey, title), Toast.LENGTH_LONG).show());
     }
 
     /** Once a second: owning an item counts for goals. */
@@ -468,11 +468,11 @@ public class GameActivity extends Activity {
     private void switchMode() {
         Intent in = getIntent();
         if (in.getStringExtra(EXTRA_JOIN_HOST) != null) {
-            Toast.makeText(this, "Leave the LAN game to change mode", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.leave_lan_mode), Toast.LENGTH_SHORT).show();
             return;
         }
         if (in.getBooleanExtra(EXTRA_HOST, false)) {
-            Toast.makeText(this, "Stop hosting to change mode", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.stop_hosting_mode), Toast.LENGTH_SHORT).show();
             return;
         }
         boolean creativeNow = inventory.isCreative();
@@ -483,7 +483,7 @@ public class GameActivity extends Activity {
     private void hostFromPause() {
         Intent in = getIntent();
         if (in.getStringExtra(EXTRA_JOIN_HOST) != null || in.getBooleanExtra(EXTRA_HOST, false)) {
-            Toast.makeText(this, "Already in a LAN game", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.already_lan), Toast.LENGTH_SHORT).show();
             return;
         }
         restartWith(MODE_PLAY, true);
@@ -562,7 +562,7 @@ public class GameActivity extends Activity {
         paused = true;
         com.noxel3d.audio.SoundPlayer.stopLoop();
         ((TextView) findViewById(R.id.btn_pause_mode)).setText(
-                inventory.isCreative() ? "Switch to Survival" : "Switch to Creative");
+                inventory.isCreative() ? getString(R.string.switch_to_survival) : getString(R.string.switch_creative));
         pauseRoot.setVisibility(View.VISIBLE);
         returnCraftItems();
         saveProgress(true);
@@ -676,7 +676,7 @@ public class GameActivity extends Activity {
         chest.setColorFilter(Color.WHITE);
         chest.setScaleType(ImageView.ScaleType.FIT_CENTER);
         chest.setPadding(dp(7), dp(7), dp(7), dp(7));
-        chest.setContentDescription("Open inventory");
+        chest.setContentDescription(getString(R.string.open_inventory));
         chest.setTag("ui_button");
         chest.setOnClickListener(v -> setInventoryOpen(true));
         hotbarRow.addView(chest, slotParams(dp(38)));
@@ -1056,7 +1056,7 @@ public class GameActivity extends Activity {
     private void updateResultSlot() {
         if (craftRecipe != null) {
             showStack(resultSlot, craftRecipe.output, craftUnits * craftRecipe.outputPerInput, false, 1f);
-            craftStatus.setText("DONE");
+            craftStatus.setText(R.string.done);
             craftStatus.setTextColor(0xFF7CFC8A);
         } else {
             showStack(resultSlot, (byte) 0, 0, false, 1f);
@@ -1173,7 +1173,7 @@ public class GameActivity extends Activity {
 
     /** Respawn at the origin with full health and an empty inventory and crafting grid. */
     private void onDeath() {
-        Toast.makeText(this, "You died. You respawn at the origin, and your items are gone.",
+        Toast.makeText(this, getString(R.string.died),
                 Toast.LENGTH_LONG).show();
         inventory.clearAll();
         for (int j = 0; j < craftSlots.length; j++) craft.setSlot(j, (byte) 0, 0);
