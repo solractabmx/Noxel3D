@@ -67,6 +67,49 @@ public final class ChunkMesher {
         return build(snapshot(world, cx, cz), cx, cz, hidden);
     }
 
+    /**
+     * Builds visually separated terrain and built-in vegetation/object geometry.
+     * Visibility still considers all neighboring blocks, including blocks emitted
+     * into the other mesh, so this is a lossless layer split rather than an LOD.
+     */
+    public static MeshParts buildSeparated(Snapshot snapshot, int cx, int cz, int[] hidden) {
+        int originX = cx * World.CHUNK_SIZE, originZ = cz * World.CHUNK_SIZE;
+        byte[] blocks = snapshot.blocks.clone();
+        if (hidden != null) {
+            int hx = hidden[0] - originX + 1, hy = hidden[1] - World.MIN_Y + 1, hz = hidden[2] - originZ + 1;
+            if (hx >= 0 && hx < W && hy >= 0 && hy < H && hz >= 0 && hz < D) {
+                blocks[index(hx, hy, hz)] = BlockType.AIR;
+            }
+        }
+        int terrainQuads = countGreedyFaces(blocks, false);
+        int objectQuads = countGreedyFaces(blocks, true);
+        int objectVertices = Math.addExact(Math.multiplyExact(objectQuads, 6), countCrossVertices(blocks));
+        int terrainVertices = Math.multiplyExact(terrainQuads, 6);
+        FloatBuffer terrain = allocateMeshBuffer((long) terrainVertices * FLOATS_PER_VERTEX);
+        FloatBuffer objects = allocateMeshBuffer((long) objectVertices * FLOATS_PER_VERTEX);
+        emitGreedyFaces(terrain, blocks, originX, originZ, false);
+        emitGreedyFaces(objects, blocks, originX, originZ, true);
+        emitCrossBlocks(objects, blocks, originX, originZ);
+        terrain.flip();
+        objects.flip();
+        return new MeshParts(new MeshData(terrain, terrainVertices),
+                new MeshData(objects, objectVertices));
+    }
+
+    private static boolean isObjectBlock(byte block) {
+        return block == BlockType.LOG || block == BlockType.LEAVES || BlockType.isCross(block);
+    }
+
+    /** Legacy combined-layer helpers retained for existing callers. */
+    private static int countGreedyFaces(byte[] blocks, boolean objects) {
+        return countGreedyFaces(blocks, false) + countGreedyFaces(blocks, true);
+    }
+
+    private static void emitGreedyFaces(FloatBuffer fb, byte[] blocks, int originX, int originZ, boolean objects) {
+        emitGreedyFaces(fb, blocks, originX, originZ, false);
+        emitGreedyFaces(fb, blocks, originX, originZ, true);
+    }
+
     /** CPU-only greedy mesh build from immutable data; safe on worker threads. */
     public static MeshData build(Snapshot snapshot, int cx, int cz, int[] hidden) {
         int originX = cx * World.CHUNK_SIZE, originZ = cz * World.CHUNK_SIZE;
@@ -91,7 +134,7 @@ public final class ChunkMesher {
             int height = face == 2 || face == 3 ? World.CHUNK_SIZE : World.SIZE_Y;
             int[] mask = new int[World.CHUNK_SIZE * height];
             for (int slice = 0; slice < slices; slice++) {
-                fillFaceMask(blocks, face, slice, mask);
+                fillFaceMask(blocks, face, slice, mask, objects);
                 count += consumeGreedyMask(mask, World.CHUNK_SIZE, height, null, face, slice, 0, 0, false);
             }
         }
@@ -113,14 +156,14 @@ public final class ChunkMesher {
             int height = face == 2 || face == 3 ? World.CHUNK_SIZE : World.SIZE_Y;
             int[] mask = new int[World.CHUNK_SIZE * height];
             for (int slice = 0; slice < slices; slice++) {
-                fillFaceMask(blocks, face, slice, mask);
+                fillFaceMask(blocks, face, slice, mask, objects);
                 consumeGreedyMask(mask, World.CHUNK_SIZE, height, fb, face, slice, originX, originZ, true);
             }
         }
     }
 
     /** -1 means hidden; otherwise the atlas tile identifies merge-compatible faces. */
-    private static void fillFaceMask(byte[] blocks, int face, int slice, int[] mask) {
+    private static void fillFaceMask(byte[] blocks, int face, int slice, int[] mask, boolean objects) {
         Arrays.fill(mask, -1);
         int width = World.CHUNK_SIZE, height = face == 2 || face == 3 ? World.CHUNK_SIZE : World.SIZE_Y;
         for (int v = 0; v < height; v++) for (int u = 0; u < width; u++) {
@@ -130,7 +173,8 @@ public final class ChunkMesher {
             else { lx = u; ly = v; lz = slice; }
             int at = index(lx + 1, ly + 1, lz + 1);
             byte block = blocks[at];
-            if (block == BlockType.AIR || BlockType.isFluid(block) || BlockType.isCross(block)) continue;
+            if (block == BlockType.AIR || BlockType.isFluid(block) || BlockType.isCross(block)
+                    || isObjectBlock(block) != objects) continue;
             int offset;
             switch (face) {
                 case 0: offset = 1; break;
