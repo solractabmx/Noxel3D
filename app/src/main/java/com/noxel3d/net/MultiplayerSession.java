@@ -48,7 +48,13 @@ public final class MultiplayerSession {
         for (int i = 0; i < MAX_MESSAGES_PER_FRAME; i++) {
             Runnable r = queue.poll();
             if (r == null) break;
-            r.run();
+            try {
+                r.run();
+            } catch (RuntimeException error) {
+                android.util.Log.e("SolraCraft", "A queued LAN update failed; closing the session", error);
+                close();
+                return;
+            }
             if (queueOverflowed) {
                 close();
                 return;
