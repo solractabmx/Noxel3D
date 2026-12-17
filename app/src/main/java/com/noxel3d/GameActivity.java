@@ -164,7 +164,7 @@ public class GameActivity extends Activity {
     private final Runnable performanceTicker = new Runnable() {
         @Override public void run() {
             if (performanceOverlay == null || performanceOverlay.getVisibility() != View.VISIBLE) return;
-            if (renderer != null) performanceOverlay.setText(renderer.performanceText() + ("en".equals(settings.language()) ? "\\n\\nTap to hide" : "\\n\\nToca para ocultar"));
+            if (renderer != null) performanceOverlay.setText(renderer.performanceText() + ("en".equals(settings.language()) ? "\n\nTap to hide" : "\n\nToca para ocultar"));
             uiHandler.postDelayed(this, 500L);
         }
     };
@@ -622,7 +622,7 @@ public class GameActivity extends Activity {
         performanceOverlay.setVisibility(visible ? View.VISIBLE : View.GONE);
         uiHandler.removeCallbacks(performanceTicker);
         if (visible) {
-            if (renderer != null) performanceOverlay.setText(renderer.performanceText() + "\\n\\nTap to hide");
+            if (renderer != null) performanceOverlay.setText(renderer.performanceText() + "\n\nTap to hide");
             uiHandler.postDelayed(performanceTicker, 500L);
         }
         refreshPerformanceMenuItem();
