@@ -71,14 +71,17 @@ public final class WorldRestoreTask {
                 return;
             }
             try {
-                if (installChunk) world.installGeneratedChunk(generated);
                 int end = Math.min(start + 256, edits.size());
-                for (int i = start; i < end; i++) {
-                    Edit edit = edits.get(i);
-                    world.set(edit.x, edit.y, edit.z, edit.type);
+                synchronized (world) {
+                    if (installChunk) world.installGeneratedChunk(generated);
+                    for (int i = start; i < end; i++) {
+                        Edit edit = edits.get(i);
+                        world.set(edit.x, edit.y, edit.z, edit.type);
+                    }
                 }
                 if (end < edits.size()) {
                     if (!postChunkBatch(generated, edits, end, done, false)) {
+                        cancelled = true;
                         done.countDown();
                     }
                 } else {
