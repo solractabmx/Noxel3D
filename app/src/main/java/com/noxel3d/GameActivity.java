@@ -1269,6 +1269,9 @@ public class GameActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        // Do not leave crafting/cursor stacks outside the saved inventory when Android
+        // backgrounds the activity (including when the system reclaims the process).
+        returnCraftItems();
         saveProgress(true);
         if (rendererStarted) glView.onPause();
     }
@@ -1276,16 +1279,17 @@ public class GameActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        if (renderer != null) renderer.shutdown();
-        returnCraftItems();
-        saveProgress();
-        if (session != null) session.close();
-        if (beacon != null) beacon.stop();
         uiHandler.removeCallbacks(inventoryRefresh);
         uiHandler.removeCallbacks(autoSave);
         uiHandler.removeCallbacks(craftTicker);
         uiHandler.removeCallbacks(survivalTicker);
         uiHandler.removeCallbacks(radarTicker);
+        // Snapshot and synchronously commit the final state before shutting down workers.
+        returnCraftItems();
+        saveProgress(true);
+        if (renderer != null) renderer.shutdown();
+        if (session != null) session.close();
+        if (beacon != null) beacon.stop();
     }
 
     @Override
