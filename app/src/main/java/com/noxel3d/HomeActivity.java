@@ -106,7 +106,7 @@ public class HomeActivity extends Activity {
         flyChips = new TextView[]{findViewById(R.id.set_fly_slow), findViewById(R.id.set_fly_normal), findViewById(R.id.set_fly_fast)};
         fpsChips = new TextView[]{findViewById(R.id.set_fps_on), findViewById(R.id.set_fps_off)};
         hapticChips = new TextView[]{findViewById(R.id.set_haptics_on), findViewById(R.id.set_haptics_off)};
-        renderDistanceChips = new TextView[]{findViewById(R.id.set_render_near), findViewById(R.id.set_render_normal), findViewById(R.id.set_render_far)};
+        renderDistanceChips = new TextView[]{findViewById(R.id.set_render_auto), findViewById(R.id.set_render_near), findViewById(R.id.set_render_normal), findViewById(R.id.set_render_far)};
         languageEs = findViewById(R.id.set_language_es);
         languageEn = findViewById(R.id.set_language_en);
         bindSettingChips();
@@ -219,7 +219,7 @@ public class HomeActivity extends Activity {
             final int v = i;
             flyChips[i].setOnClickListener(x -> { gameSettings.setFlyLevel(v); refreshSettingChips(); });
         }
-        for (int i = 0; i < renderDistanceChips.length; i++) { final int distance = i + 2; renderDistanceChips[i].setOnClickListener(x -> { gameSettings.setRenderDistance(distance); refreshSettingChips(); }); }
+        for (int i = 0; i < renderDistanceChips.length; i++) { final int distance = i == 0 ? 0 : i + 1; renderDistanceChips[i].setOnClickListener(x -> { gameSettings.setRenderDistance(distance); refreshSettingChips(); }); }
         fpsChips[0].setOnClickListener(x -> { gameSettings.setShowFps(true); refreshSettingChips(); });
         fpsChips[1].setOnClickListener(x -> { gameSettings.setShowFps(false); refreshSettingChips(); });
         hapticChips[0].setOnClickListener(x -> { gameSettings.setHaptics(true); refreshSettingChips(); });
@@ -232,7 +232,7 @@ public class HomeActivity extends Activity {
     private void refreshSettingChips() {
         for (int i = 0; i < lookChips.length; i++) lookChips[i].setSelected(gameSettings.lookLevel() == i);
         for (int i = 0; i < flyChips.length; i++) flyChips[i].setSelected(gameSettings.flyLevel() == i);
-        for (int i = 0; i < renderDistanceChips.length; i++) renderDistanceChips[i].setSelected(gameSettings.renderDistance() == i + 2);
+        for (int i = 0; i < renderDistanceChips.length; i++) renderDistanceChips[i].setSelected(gameSettings.renderDistance() == (i == 0 ? 0 : i + 1));
         fpsChips[0].setSelected(gameSettings.showFps());
         fpsChips[1].setSelected(!gameSettings.showFps());
         hapticChips[0].setSelected(gameSettings.haptics());
