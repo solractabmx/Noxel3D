@@ -139,6 +139,12 @@ public final class World {
         }
     }
 
+    /** Whether an already loaded chunk has player edits; does not generate terrain. */
+    public synchronized boolean isChunkModified(int cx, int cz) {
+        Chunk chunk = chunks.get(chunkKey(cx, cz));
+        return chunk != null && chunk.isModified();
+    }
+
     /** True when the chunk data is already available without triggering generation. */
     public synchronized boolean hasChunk(int cx, int cz) {
         return chunks.containsKey(chunkKey(cx, cz));
