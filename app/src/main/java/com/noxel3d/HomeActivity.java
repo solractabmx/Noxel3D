@@ -248,7 +248,7 @@ public class HomeActivity extends Activity {
     private void refreshModsInfo() {
         java.util.List<String> lines = ModLoader.report();
         if (lines.isEmpty()) {
-            modsInfo.setText("No mods installed. Install a .noxelmod file to add blocks, items and recipes.");
+            modsInfo.setText(getString(R.string.no_mods));
             return;
         }
         StringBuilder sb = new StringBuilder();
@@ -281,12 +281,12 @@ public class HomeActivity extends Activity {
             int n;
             while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
         } catch (IOException e) {
-            Toast.makeText(this, "Could not copy the mod", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.could_not_copy_mod), Toast.LENGTH_LONG).show();
             return;
         }
         ModLoader.loadAll(this);
         refreshModsInfo();
-        Toast.makeText(this, "Installed " + name, Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, getString(R.string.installed, name), Toast.LENGTH_SHORT).show();
     }
 
     private void removeAllMods() {
@@ -299,7 +299,7 @@ public class HomeActivity extends Activity {
         }
         ModLoader.loadAll(this);
         refreshModsInfo();
-        Toast.makeText(this, "All mods removed", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, getString(R.string.all_mods_removed), Toast.LENGTH_SHORT).show();
     }
 
     private void selectMode(WorldMode mode) {
@@ -351,7 +351,7 @@ public class HomeActivity extends Activity {
         pendingNetworkAction = null;
         boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
         if (!granted) {
-            Toast.makeText(this, "Local network permission was not granted. Trying anyway.",
+            Toast.makeText(this, getString(R.string.local_network_denied),
                     Toast.LENGTH_SHORT).show();
         }
         action.run();
@@ -362,7 +362,7 @@ public class HomeActivity extends Activity {
         lanHosts = discovery.hosts();
         lanAdapter.clear();
         for (LanDiscovery.HostInfo h : lanHosts) {
-            String mode = "terrain".equals(h.mode) ? "Terrain" : "Flat";
+            String mode = "terrain".equals(h.mode) ? getString(R.string.terrain) : getString(R.string.flat);
             lanAdapter.add(h.name + "  ·  " + mode + "  ·  " + h.address);
         }
         lanEmpty.setVisibility(lanHosts.isEmpty() ? View.VISIBLE : View.GONE);
@@ -384,9 +384,9 @@ public class HomeActivity extends Activity {
 
     private void createWorld() {
         String name = WorldStore.clean(worldNameInput.getText().toString());
-        if (name.isEmpty()) name = "New World";
+        if (name.isEmpty()) name = getString(R.string.new_world_default);
         if (!store.add(name, selectedMode)) {
-            Toast.makeText(this, "A world with that name already exists", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.world_exists), Toast.LENGTH_SHORT).show();
             return;
         }
         playWorld(name);
@@ -406,7 +406,7 @@ public class HomeActivity extends Activity {
     private void openWorldSettings() {
         if (selectedWorld == null) return;
         settingsName.setText(selectedWorld);
-        settingsType.setText(store.modeOf(selectedWorld) == WorldMode.TERRAIN ? "Terrain world" : "Flat world");
+        settingsType.setText(store.modeOf(selectedWorld) == WorldMode.TERRAIN ? getString(R.string.terrain_world) : getString(R.string.flat_world));
         showTimeChips(store.timeOf(selectedWorld));
         showPanel(panelWorldSettings);
     }
@@ -427,7 +427,7 @@ public class HomeActivity extends Activity {
         if (selectedWorld == null) return;
         String newName = WorldStore.clean(settingsName.getText().toString());
         if (newName.isEmpty()) {
-            Toast.makeText(this, "Enter a name", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.enter_name), Toast.LENGTH_SHORT).show();
             return;
         }
         if (newName.equals(selectedWorld)) return;
@@ -437,23 +437,23 @@ public class HomeActivity extends Activity {
         }
         WorldSave.rename(this, selectedWorld, newName);
         selectedWorld = newName;
-        Toast.makeText(this, "Renamed", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, getString(R.string.renamed), Toast.LENGTH_SHORT).show();
     }
 
     private void confirmDeleteWorld() {
         if (selectedWorld == null) return;
         final String name = selectedWorld;
         new AlertDialog.Builder(this)
-                .setTitle("Delete world?")
-                .setMessage("This removes \"" + name + "\" and every block changed in it.")
-                .setPositiveButton("Delete", (dialog, which) -> {
+                .setTitle(R.string.delete_world_title)
+                .setMessage(getString(R.string.delete_world_message, name))
+                .setPositiveButton(R.string.delete, (dialog, which) -> {
                     store.delete(name);
                     WorldSave.delete(this, name);
                     selectedWorld = null;
                     refreshProjects();
                     showPanel(panelProject);
                 })
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(R.string.cancel, null)
                 .show();
     }
 
