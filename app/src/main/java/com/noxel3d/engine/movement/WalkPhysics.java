@@ -203,7 +203,10 @@ public final class WalkPhysics {
         for (int ix = x0; ix <= x1; ix++) {
             for (int iy = y0; iy <= y1; iy++) {
                 for (int iz = z0; iz <= z1; iz++) {
-                    if (solid(w.get(ix, iy, iz))) return true;
+                    if (iy < World.MIN_Y || iy > World.MAX_Y) continue;
+                    // Do not generate terrain synchronously during collision checks. An unloaded
+                    // chunk is a temporary solid boundary until the streaming worker publishes it.
+                    if (!w.isLoaded(ix, iz) || solid(w.getLoaded(ix, iy, iz))) return true;
                 }
             }
         }
