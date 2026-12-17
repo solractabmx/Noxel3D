@@ -14,7 +14,8 @@ public final class Shaders {
             "layout(location=2) in vec2 aUv;\n" +
             "layout(location=3) in float aTileU;\n" +
             "uniform mat4 uMvp;\n" +
-            "out vec2 vUv;\n" +
+            "out vec2 vLocalUv;\n" +
+            "out float vTileU;\n" +
             "out float vDist;\n" +
             "out vec3 vNormal;\n" +
             "const float TILE_W = " + (1.0 / BlockType.ATLAS_TILES) + ";\n" +
@@ -24,14 +25,15 @@ public final class Shaders {
             "  gl_Position = uMvp * vec4(aPos, 1.0);\n" +
             "  vDist = gl_Position.w;\n" +
             "  vNormal = aNormal;\n" +
-            "  vUv = vec2(aTileU + INSET_U + clamp(aUv.x, 0.0, 1.0) * (TILE_W - 2.0 * INSET_U),\n" +
-            "             INSET_V + clamp(aUv.y, 0.0, 1.0) * (1.0 - 2.0 * INSET_V));\n" +
+            "  vLocalUv = aUv;\n" +
+            "  vTileU = aTileU;\n" +
             "}\n";
 
     public static final String FRAGMENT =
             "#version 300 es\n" +
             "precision mediump float;\n" +
-            "in vec2 vUv;\n" +
+            "in vec2 vLocalUv;\n" +
+            "in float vTileU;\n" +
             "in float vDist;\n" +
             "uniform vec3 uSky;\n" +
             "uniform vec2 uFogRange;\n" +
@@ -40,8 +42,13 @@ public final class Shaders {
             "uniform vec3 uTint;\n" +
             "uniform float uLighting;\n" +
             "out vec4 outColor;\n" +
+            "const float TILE_W = " + (1.0 / BlockType.ATLAS_TILES) + ";\n" +
+            "const float INSET_U = 0.5 / " + TextureAtlas.WIDTH + ".0;\n" +
+            "const float INSET_V = 0.5 / 16.0;\n" +
             "void main() {\n" +
-            "  vec4 tex = texture(uAtlas, vUv);\n" +
+            "  vec2 repeatedUv = fract(vLocalUv);\n" +
+            "  vec2 atlasUv = vec2(vTileU + INSET_U + repeatedUv.x * (TILE_W - 2.0 * INSET_U), INSET_V + repeatedUv.y * (1.0 - 2.0 * INSET_V));\n" +
+            "  vec4 tex = texture(uAtlas, atlasUv);\n" +
             "  if (tex.a < 0.5) discard;\n" +
             "  vec3 light = normalize(vec3(0.4, 1.0, 0.3));\n" +
             "  float diff = max(dot(normalize(vNormal), light), 0.0);\n" +
