@@ -3,7 +3,8 @@
 ## Estado
 
 - Etapa 1 (separación visual sin pérdida): implementada en la rama de trabajo; pendiente de compilación y prueba en dispositivo.
-- Etapa 2 (elegibilidad conservadora): clasificador inicial implementado; aún no conectado a selección de malla ni probado en dispositivo.\n- Etapas 3–4 (simplificación y selección LOD): todavía no implementadas.
+- Etapa 2 (elegibilidad conservadora): clasificador inicial implementado; aún no conectado a selección de malla ni probado en dispositivo.
+- Etapas 3–4 (simplificación y selección LOD): todavía no implementadas.
 - El LOD todavía no está activo y no cambia el formato de mundos, las partidas guardadas ni el protocolo LAN.
 
 ## Hallazgos de la inspección
