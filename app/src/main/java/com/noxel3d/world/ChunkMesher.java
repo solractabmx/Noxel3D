@@ -138,7 +138,9 @@ public final class ChunkMesher {
     public static MeshData buildWater(World world, int cx, int cz) {
         int originX = cx * World.CHUNK_SIZE;
         int originZ = cz * World.CHUNK_SIZE;
-        List<int[]> faces = new ArrayList<>();
+        int faceCount = 0;
+
+        // First pass counts visible faces without allocating one object per face.
         for (int lx = 0; lx < World.CHUNK_SIZE; lx++) {
             for (int ly = World.MIN_Y; ly <= World.MAX_Y; ly++) {
                 for (int lz = 0; lz < World.CHUNK_SIZE; lz++) {
@@ -149,28 +151,46 @@ public final class ChunkMesher {
                         int[] n = NORMALS[f];
                         byte nb = world.get(x + n[0], y + n[1], z + n[2]);
                         if (BlockType.isFluid(nb) || BlockType.isOpaque(nb)) continue;
-                        // A side wall is drawn only where the water really drops off: the ground
-                        // beside it must be at least two blocks lower. Small banks get no wall, so
-                        // the water reads as one smooth surface instead of a row of blocks.
                         if (f != 2 && f != 3) {
                             int sx = x + n[0], sz = z + n[2];
                             boolean drop = !BlockType.isOpaque(world.get(sx, y - 1, sz))
                                     && !BlockType.isOpaque(world.get(sx, y - 2, sz));
                             if (!drop) continue;
                         }
-                        faces.add(new int[]{x, y, z, f, t});
+                        faceCount++;
                     }
                 }
             }
         }
-        int floats = faces.size() * 6 * FLOATS_PER_VERTEX;
-        FloatBuffer fb = ByteBuffer.allocateDirect(Math.max(4, floats) * 4)
+
+        int floats = faceCount * 6 * FLOATS_PER_VERTEX;
+        FloatBuffer fb = ByteBuffer.allocateDirect(Math.max(1, floats) * 4)
                 .order(ByteOrder.nativeOrder()).asFloatBuffer();
-        for (int[] q : faces) {
-            emitWaterFace(fb, world, q[0], q[1], q[2], q[3], (byte) q[4]);
+
+        // Second pass emits directly into the final buffer.
+        for (int lx = 0; lx < World.CHUNK_SIZE; lx++) {
+            for (int ly = World.MIN_Y; ly <= World.MAX_Y; ly++) {
+                for (int lz = 0; lz < World.CHUNK_SIZE; lz++) {
+                    int x = originX + lx, y = ly, z = originZ + lz;
+                    byte t = world.get(x, y, z);
+                    if (!BlockType.isFluid(t)) continue;
+                    for (int f = 0; f < 6; f++) {
+                        int[] n = NORMALS[f];
+                        byte nb = world.get(x + n[0], y + n[1], z + n[2]);
+                        if (BlockType.isFluid(nb) || BlockType.isOpaque(nb)) continue;
+                        if (f != 2 && f != 3) {
+                            int sx = x + n[0], sz = z + n[2];
+                            boolean drop = !BlockType.isOpaque(world.get(sx, y - 1, sz))
+                                    && !BlockType.isOpaque(world.get(sx, y - 2, sz));
+                            if (!drop) continue;
+                        }
+                        emitWaterFace(fb, world, x, y, z, f, t);
+                    }
+                }
+            }
         }
         fb.flip();
-        return new MeshData(fb, faces.size() * 6);
+        return new MeshData(fb, faceCount * 6);
     }
 
     /**
