@@ -105,8 +105,11 @@ public final class ChunkMesher {
      * selected by ChunkRenderer: border stitching and side-wall transitions
      * must be implemented before it can safely replace the full chunk mesh.
      */
-    public static MeshData buildSurfaceLod(Snapshot snapshot, int cx, int cz, int step) {
+    public static MeshData buildSurfaceLod(Snapshot snapshot, int cx, int cz, int step, boolean modified) {
         if (snapshot == null) throw new IllegalArgumentException("Snapshot is required");
+        if (!isSafeForSurfaceLod(snapshot, modified)) {
+            throw new IllegalStateException("Chunk is not eligible for surface LOD");
+        }
         if (step != 2 && step != 4) throw new IllegalArgumentException("LOD step must be 2 or 4");
 
         final int points = World.CHUNK_SIZE + 1;
