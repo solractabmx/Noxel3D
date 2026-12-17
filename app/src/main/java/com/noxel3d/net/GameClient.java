@@ -47,6 +47,7 @@ public final class GameClient {
         if (safeName.isEmpty()) safeName = "Player";
         if (safeName.length() > 24) safeName = safeName.substring(0, 24);
         out.writeUTF(safeName);
+        out.writeInt(Protocol.VERSION);
         out.flush();
 
         if (in.readByte() != Protocol.S_WELCOME) throw new IOException("unexpected reply from host");
