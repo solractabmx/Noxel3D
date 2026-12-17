@@ -37,6 +37,7 @@ public final class FluidFlow {
     /** Runs one flow step over up to maxCells marked cells. Returns the cells that changed. */
     public Set<Long> tick(World w, int maxCells) {
         Set<Long> changed = new HashSet<>();
+        if (maxCells <= 0 || pending.isEmpty()) return changed;
         List<Long> batch = new ArrayList<>(pending);
         pending.clear();
         int n = Math.min(batch.size(), maxCells);
