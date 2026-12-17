@@ -3,7 +3,6 @@
     <string name="app_name">SolraCraft</string>
     <string name="brand_title">SolraCraft</string>
     <string name="tagline">Un mundo de bloques</string>
-    <string name="tagline">Un mundo de bloques para explorar</string>
     <string name="new_world">Nuevo mundo</string>
     <string name="create_a_world">Crear un mundo</string>
     <string name="my_worlds">Mis mundos</string>
@@ -116,6 +115,5 @@
     <string name="resume">Continuar</string>
     <string name="mod_count">%1$d bloques y objetos de mods en uso</string>
     <string name="facing">Dirección</string>
-    <string name="survival">SUPERVIVENCIA</string>
     <string name="lan_label">LAN</string>
 </resources>
