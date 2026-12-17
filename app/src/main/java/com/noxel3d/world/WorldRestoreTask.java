@@ -62,6 +62,36 @@ public final class WorldRestoreTask {
         if (t != null) t.interrupt();
     }
 
+    /** Applies at most 256 edits per UI callback, keeping large chunks responsive. */
+    private boolean postChunkBatch(Chunk generated, List<Edit> edits, int start,
+                                   CountDownLatch done, boolean installChunk) {
+        return handler.post(() -> {
+            if (cancelled) {
+                done.countDown();
+                return;
+            }
+            try {
+                if (installChunk) world.installGeneratedChunk(generated);
+                int end = Math.min(start + 256, edits.size());
+                for (int i = start; i < end; i++) {
+                    Edit edit = edits.get(i);
+                    world.set(edit.x, edit.y, edit.z, edit.type);
+                }
+                if (end < edits.size()) {
+                    if (!postChunkBatch(generated, edits, end, done, false)) {
+                        done.countDown();
+                    }
+                } else {
+                    done.countDown();
+                }
+            } catch (RuntimeException error) {
+                cancelled = true;
+                android.util.Log.e("SolraCraft", "Could not apply saved chunk edits", error);
+                done.countDown();
+            }
+        });
+    }
+
     private void run() {
         boolean completed = false;
         try {
@@ -87,19 +117,7 @@ public final class WorldRestoreTask {
                 int cz = (int) (long) group.getKey();
                 Chunk generated = world.generateChunkData(cx, cz);
                 CountDownLatch applied = new CountDownLatch(1);
-                boolean posted = handler.post(() -> {
-                    try {
-                        if (!cancelled) {
-                            world.installGeneratedChunk(generated);
-                            for (Edit edit : group.getValue()) {
-                                world.set(edit.x, edit.y, edit.z, edit.type);
-                            }
-                        }
-                    } finally {
-                        applied.countDown();
-                    }
-                });
-                if (!posted) return;
+                if (!postChunkBatch(generated, group.getValue(), 0, applied, true)) return;
                 while (!cancelled && !applied.await(250, TimeUnit.MILLISECONDS)) {
                     // Wait for the main/world thread without blocking its frame loop.
                 }
