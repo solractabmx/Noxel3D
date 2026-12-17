@@ -12,7 +12,9 @@ public final class Protocol {
     public static final int DISCOVERY_PORT = 45454;
     /** TCP port the host listens on for players. */
     public static final int GAME_PORT = 45455;
-    public static final String BEACON_PREFIX = "NOXEL1";
+    public static final String BEACON_PREFIX = "NOXEL2";
+    /** Version 2 adds ordered, bounded initial-world snapshot packets. */
+    public static final int VERSION = 2;
     /** Maximum edits accepted in a complete initial world transfer. */
     public static final int MAX_SYNC_EDITS = 1_000_000;
     /** A snapshot is split into bounded packets to avoid giant socket messages. */
