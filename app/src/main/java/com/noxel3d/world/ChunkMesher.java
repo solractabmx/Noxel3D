@@ -75,7 +75,7 @@ public final class ChunkMesher {
         for (int lx = 0; lx < World.CHUNK_SIZE; lx++) {
             for (int lz = 0; lz < World.CHUNK_SIZE; lz++) {
                 boolean reachedAir = false;
-                boolean foundSurface = false;
+                byte topBlock = BlockType.AIR;
                 for (int y = World.MIN_Y; y <= World.MAX_Y; y++) {
                     byte block = snapshot.get(snapshot.originX + lx, y, snapshot.originZ + lz);
                     if (block == BlockType.AIR) {
@@ -88,11 +88,12 @@ public final class ChunkMesher {
                             || block == BlockType.LOG || block == BlockType.LEAVES) return false;
                     if (block != BlockType.UNBREAKABLE && block != BlockType.STONE
                             && block != BlockType.DIRT && block != BlockType.GRASS) return false;
-                    if (block == BlockType.GRASS || block == BlockType.DIRT) {
-                        foundSurface = true;
-                    }
+                    topBlock = block;
+                    if ((y == World.MIN_Y || y == World.MIN_Y + 1)
+                            && block != BlockType.UNBREAKABLE) return false;
                 }
-                if (!foundSurface) return false;
+                // Only natural grassland or dry dirt shoreline is eligible.
+                if (topBlock != BlockType.GRASS && topBlock != BlockType.DIRT) return false;
             }
         }
         return true;
