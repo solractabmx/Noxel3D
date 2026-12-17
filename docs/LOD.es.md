@@ -4,8 +4,8 @@
 
 - Etapa 1 (separación visual sin pérdida): implementada en la rama de trabajo; pendiente de compilación y prueba en dispositivo.
 - Etapa 2 (elegibilidad conservadora): clasificador inicial implementado; aún no conectado a selección de malla ni probado en dispositivo.
-- Etapa 3 (prototipo de superficie): `buildSurfaceLod()` genera mallas CPU de paso 2 (LOD1) y paso 4 (LOD2) para terreno elegible. No se publica en GPU ni sustituye la malla normal.
-- Etapa 4 (costuras, paredes laterales y selección LOD): pendiente; hasta completarla todos los chunks siguen en LOD0.
+- Etapa 3 (prototipo de superficie y bordes): `buildSurfaceLod()` genera mallas CPU de paso 2 (LOD1) y paso 4 (LOD2), conserva una banda perimetral a resolución completa y construye paredes laterales conservadoras frente a vecinos más bajos. No se publica en GPU ni sustituye la malla normal.
+- Etapa 4 (transiciones generales y selección LOD): pendiente; los perfiles de borde no planos se rechazan y todos los chunks siguen en LOD0.
 - El LOD todavía no está activo y no cambia el formato de mundos, las partidas guardadas ni el protocolo LAN.
 
 ## Hallazgos de la inspección
@@ -56,12 +56,14 @@ Los bloques cúbicos personalizados de mods se consideran contenido especial por
 - Rechazar LOD para chunks editados, con bloques de mods o con cavidades/elementos que no estén soportados por el simplificador.
 - Si falta información o hay duda, usar LOD0.
 
-### Etapa 3 — LOD de terreno y transiciones
+### Etapa 3 — Prototipo de superficie y transición conservadora (parcial)
 
-- Crear una malla de superficie de menor detalle únicamente para chunks elegibles.
-- Mantener los límites del chunk compatibles con los vecinos de mayor detalle mediante stitching o una banda de borde de detalle completo.
-- No usar downsampling simple de alturas: debe comprobarse la continuidad y la preservación de los perfiles de montaña, costa y río.
-- Mantener cuevas y volúmenes complejos en LOD0.
+- `buildSurfaceLod()` genera una superficie CPU para `step=2` y `step=4` solo después de pasar el clasificador seguro.
+- Se conserva una banda perimetral de celdas a resolución completa; la zona interior usa celdas gruesas alineadas con esa banda.
+- Se corrige el muestreo del vértice exterior: la coordenada 16 usa la última columna interior del chunk, no la columna del vecino.
+- Se generan paredes verticales en los cuatro bordes cuando el chunk actual es más alto que el vecino inmediato.
+- La primera versión solo acepta perfiles de borde planos y columnas vecinas naturales, continuas y sin bloques especiales. Si el perfil cambia de altura dentro del borde, el vecino falta o hay contenido no compatible, el builder rechaza el LOD.
+- Las transiciones para perfiles variables, esquinas entre tres o cuatro chunks y compatibilidad entre LOD1/LOD2 todavía requieren trabajo. El renderer no consume estas mallas: LOD0 sigue activo.
 
 ### Etapa 4 — Objetos y selección adaptativa
 
@@ -74,7 +76,8 @@ Los bloques cúbicos personalizados de mods se consideran contenido especial por
 
 - La separación de mallas no cambia la geometría visible en LOD0.
 - No se pierden bloques ni aparecen huecos en cuevas, construcciones, árboles, vegetación, agua o contenido de mods.
-- No aparecen grietas en los límites entre niveles.
+- No aparecen grietas en los límites entre niveles, incluidos bordes planos, perfiles variables y esquinas.
+- Las columnas vecinas ausentes, modificadas o no naturales provocan fallback a LOD0.
 - Las ediciones siguen visibles después de reconstruir una malla.
 - Los resultados asíncronos obsoletos no sustituyen mallas nuevas.
 - Se documentan mediciones comparables de vértices, bytes y tiempo de construcción.
