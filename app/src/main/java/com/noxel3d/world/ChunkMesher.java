@@ -62,6 +62,42 @@ public final class ChunkMesher {
         return new Snapshot(originX, originZ, world.copyChunkRegion(cx, cz));
     }
 
+    /**
+     * Conservative gate for a future surface-only terrain LOD.
+     *
+     * This deliberately accepts only untouched chunks whose complete columns are
+     * continuous from the world floor to a simple natural surface. Any cave, ore,
+     * fluid, tree, plant, custom block, overhang, or unknown block rejects the chunk.
+     * It does not build or activate an LOD mesh.
+     */
+    public static boolean isSafeForSurfaceLod(Snapshot snapshot, boolean modified) {
+        if (snapshot == null || modified) return false;
+        for (int lx = 0; lx < World.CHUNK_SIZE; lx++) {
+            for (int lz = 0; lz < World.CHUNK_SIZE; lz++) {
+                boolean reachedAir = false;
+                boolean foundSurface = false;
+                for (int y = World.MIN_Y; y <= World.MAX_Y; y++) {
+                    byte block = snapshot.get(snapshot.originX + lx, y, snapshot.originZ + lz);
+                    if (block == BlockType.AIR) {
+                        reachedAir = true;
+                        continue;
+                    }
+                    // A solid block after air means a cave roof, floating block, or overhang.
+                    if (reachedAir) return false;
+                    if (BlockType.isFluid(block) || BlockType.isCross(block)
+                            || block == BlockType.LOG || block == BlockType.LEAVES) return false;
+                    if (block != BlockType.UNBREAKABLE && block != BlockType.STONE
+                            && block != BlockType.DIRT && block != BlockType.GRASS) return false;
+                    if (block == BlockType.GRASS || block == BlockType.DIRT) {
+                        foundSurface = true;
+                    }
+                }
+                if (!foundSurface) return false;
+            }
+        }
+        return true;
+    }
+
     /** hidden may be null. */
     public static MeshData build(World world, int cx, int cz, int[] hidden) {
         return build(snapshot(world, cx, cz), cx, cz, hidden);
