@@ -253,7 +253,7 @@ public class HomeActivity extends Activity {
         }
         StringBuilder sb = new StringBuilder();
         for (String line : lines) sb.append(line).append('\n');
-        sb.append(ModRegistry.entries().size()).append(" mod blocks and items in use");
+        sb.append(getString(R.string.mod_count, ModRegistry.entries().size()));
         modsInfo.setText(sb.toString());
     }
 
@@ -432,7 +432,7 @@ public class HomeActivity extends Activity {
         }
         if (newName.equals(selectedWorld)) return;
         if (!store.rename(selectedWorld, newName)) {
-            Toast.makeText(this, "A world with that name already exists", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.world_exists), Toast.LENGTH_SHORT).show();
             return;
         }
         WorldSave.rename(this, selectedWorld, newName);
