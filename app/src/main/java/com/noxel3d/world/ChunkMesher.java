@@ -33,9 +33,6 @@ public final class ChunkMesher {
 
     public static final int[] QUAD_ORDER = {0, 1, 2, 0, 2, 3};
 
-    /** Reused across builds (only called from the GL thread). Avoids native allocation churn. */
-    private static FloatBuffer scratch = ByteBuffer.allocateDirect(0).asFloatBuffer();
-
     /** Padded array size: the chunk plus one block on every side. */
     private static final int W = World.CHUNK_SIZE + 2;
     private static final int H = World.SIZE_Y + 2;
@@ -43,22 +40,48 @@ public final class ChunkMesher {
 
     private ChunkMesher() {}
 
-    /** hidden may be null. */
-    public static MeshData build(World world, int cx, int cz, int[] hidden) {
-        int originX = cx * World.CHUNK_SIZE;
-        int originZ = cz * World.CHUNK_SIZE;
+    /** Immutable padded block snapshot captured on the world/render thread. */
+    public static final class Snapshot {
+        private final int originX;
+        private final int originZ;
+        private final byte[] blocks;
+        private Snapshot(int originX, int originZ, byte[] blocks) {
+            this.originX = originX; this.originZ = originZ; this.blocks = blocks;
+        }
+        private byte get(int x, int y, int z) {
+            int px = x - originX + 1, py = y - World.MIN_Y + 1, pz = z - originZ + 1;
+            if (px < 0 || px >= W || py < 0 || py >= H || pz < 0 || pz >= D) return BlockType.AIR;
+            return blocks[index(px, py, pz)];
+        }
+    }
 
-        byte[] b = new byte[W * H * D];
+    /** Copies the chunk plus a one-block border before handing data to worker threads. */
+    public static Snapshot snapshot(World world, int cx, int cz) {
+        int originX = cx * World.CHUNK_SIZE, originZ = cz * World.CHUNK_SIZE;
+        byte[] blocks = new byte[W * H * D];
         for (int py = 0; py < H; py++) {
             int y = py - 1 + World.MIN_Y;
             for (int pz = 0; pz < D; pz++) {
                 int z = originZ + pz - 1;
                 for (int px = 0; px < W; px++) {
                     int x = originX + px - 1;
-                    b[index(px, py, pz)] = world.get(x, y, z);
+                    blocks[index(px, py, pz)] = world.get(x, y, z);
                 }
             }
         }
+        return new Snapshot(originX, originZ, blocks);
+    }
+
+    /** hidden may be null. */
+    public static MeshData build(World world, int cx, int cz, int[] hidden) {
+        return build(snapshot(world, cx, cz), cx, cz, hidden);
+    }
+
+    /** CPU-only mesh build from immutable data; safe on worker threads. */
+    public static MeshData build(Snapshot snapshot, int cx, int cz, int[] hidden) {
+        int originX = cx * World.CHUNK_SIZE;
+        int originZ = cz * World.CHUNK_SIZE;
+        byte[] b = snapshot.blocks.clone();
 
         if (hidden != null) {
             int hx = hidden[0] - originX + 1;
@@ -95,13 +118,8 @@ public final class ChunkMesher {
         }
 
         int floats = verts * FLOATS_PER_VERTEX;
-        if (scratch.capacity() < floats) {
-            scratch = ByteBuffer.allocateDirect(floats * 4 * 3 / 2)
-                    .order(ByteOrder.nativeOrder())
-                    .asFloatBuffer();
-        }
-        FloatBuffer fb = scratch;
-        fb.clear();
+        FloatBuffer fb = ByteBuffer.allocateDirect(Math.max(1, floats) * 4)
+                .order(ByteOrder.nativeOrder()).asFloatBuffer();
 
         for (int lx = 0; lx < World.CHUNK_SIZE; lx++) {
             for (int ly = World.MIN_Y; ly <= World.MAX_Y; ly++) {
@@ -136,6 +154,11 @@ public final class ChunkMesher {
 
     /** Water surfaces as their own mesh, drawn translucent. Only faces that meet air are drawn. */
     public static MeshData buildWater(World world, int cx, int cz) {
+        return buildWater(snapshot(world, cx, cz), cx, cz);
+    }
+
+    /** CPU-only water mesh build from immutable data. */
+    public static MeshData buildWater(Snapshot snapshot, int cx, int cz) {
         int originX = cx * World.CHUNK_SIZE;
         int originZ = cz * World.CHUNK_SIZE;
         int faceCount = 0;
@@ -197,7 +220,7 @@ public final class ChunkMesher {
      * Height of the water surface at a corner: the average of the water cells that touch it,
      * so the surface slopes smoothly between levels. A cell with water above it counts as full.
      */
-    private static float cornerHeight(World w, int gx, int y, int gz, byte self) {
+    private static float cornerHeight(Snapshot w, int gx, int y, int gz, byte self) {
         float sum = 0f;
         int n = 0;
         for (int dx = -1; dx <= 0; dx++) {
@@ -211,7 +234,7 @@ public final class ChunkMesher {
         return n == 0 ? BlockType.fluidHeight(self) : sum / n;
     }
 
-    private static void emitWaterFace(FloatBuffer fb, World world, int x, int y, int z, int f, byte block) {
+    private static void emitWaterFace(FloatBuffer fb, Snapshot world, int x, int y, int z, int f, byte block) {
         int[] n = NORMALS[f];
         float tileU = BlockType.tileFor(block, f) * (1f / BlockType.ATLAS_TILES);
         for (int idx : QUAD_ORDER) {
