@@ -57,19 +57,9 @@ public final class ChunkMesher {
 
     /** Copies the chunk plus a one-block border before handing data to worker threads. */
     public static Snapshot snapshot(World world, int cx, int cz) {
-        int originX = cx * World.CHUNK_SIZE, originZ = cz * World.CHUNK_SIZE;
-        byte[] blocks = new byte[W * H * D];
-        for (int py = 0; py < H; py++) {
-            int y = py - 1 + World.MIN_Y;
-            for (int pz = 0; pz < D; pz++) {
-                int z = originZ + pz - 1;
-                for (int px = 0; px < W; px++) {
-                    int x = originX + px - 1;
-                    blocks[index(px, py, pz)] = world.get(x, y, z);
-                }
-            }
-        }
-        return new Snapshot(originX, originZ, blocks);
+        int originX = cx * World.CHUNK_SIZE;
+        int originZ = cz * World.CHUNK_SIZE;
+        return new Snapshot(originX, originZ, world.copyChunkRegion(cx, cz));
     }
 
     /** hidden may be null. */
