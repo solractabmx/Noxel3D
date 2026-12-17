@@ -129,18 +129,30 @@ public final class InventoryModel {
     public synchronized void restoreWear(int[] saved) {
         if (saved == null) return;
         for (int i = 0; i < Math.min(SLOTS, saved.length); i++) {
-            if (counts[i] > 0 && saved[i] > 0) wear[i] = saved[i];
+            int max = BlockType.durability(types[i]);
+            if (counts[i] > 0 && max > 0) wear[i] = Math.max(0, Math.min(max, saved[i]));
+            if (wear[i] == 0 && max > 0) {
+                types[i] = 0;
+                counts[i] = 0;
+            }
         }
         version++;
     }
 
     /** Survival only: puts back a saved stash. Tools come back with full durability. */
     public synchronized void restore(byte[] savedTypes, int[] savedCounts) {
+        if (savedTypes == null || savedCounts == null) return;
+        java.util.Arrays.fill(types, (byte) 0);
+        java.util.Arrays.fill(counts, 0);
+        java.util.Arrays.fill(wear, 0);
         int n = Math.min(SLOTS, Math.min(savedTypes.length, savedCounts.length));
         for (int i = 0; i < n; i++) {
-            types[i] = savedTypes[i];
-            counts[i] = savedCounts[i];
-            wear[i] = counts[i] > 0 ? BlockType.durability(types[i]) : 0;
+            int count = Math.max(0, Math.min(MAX_STACK, savedCounts[i]));
+            if (count == 0) continue;
+            byte type = savedTypes[i];
+            types[i] = type;
+            counts[i] = BlockType.durability(type) > 0 ? 1 : count;
+            wear[i] = BlockType.durability(type);
         }
         version++;
     }
