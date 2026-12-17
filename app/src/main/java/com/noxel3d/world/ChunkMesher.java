@@ -40,7 +40,7 @@ public final class ChunkMesher {
 
     private ChunkMesher() {}
 
-    /** Immutable padded block snapshot captured on the world/render thread. */
+    /** Immutable padded block snapshot copied under the World lock before CPU meshing. */
     public static final class Snapshot {
         private final int originX;
         private final int originZ;
