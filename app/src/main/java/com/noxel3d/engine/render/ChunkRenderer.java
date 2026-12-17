@@ -222,7 +222,7 @@ public final class ChunkRenderer {
                     if (!world.hasChunk(cx, cz) || !hasMeshingNeighborhood(cx, cz)
                             || oversizedMeshes.contains(key)) continue;
                     if (meshes.containsKey(key) && !dirtyMeshes.contains(key)
-                            && meshes.get(key).lodLevel == meshRequestedLevels.get(key)) continue;
+                            && meshes.get(key).requestedLodLevel == requestedLevel) continue;
                     if (requestMesh(cx, cz, requestedLevel, playerCx, playerCz)) requested++;
                 }
             }
@@ -360,7 +360,8 @@ public final class ChunkRenderer {
                 dirtyMeshes.add(key);
                 continue;
             }
-            ChunkMesh newSolid = new ChunkMesh(result.solid, result.cx, result.cz, result.lodLevel);
+            ChunkMesh newSolid = new ChunkMesh(result.solid, result.cx, result.cz,
+                    result.lodLevel, result.requestedLevel);
             ChunkMesh newObjects = new ChunkMesh(result.objects, result.cx, result.cz);
             WaterMesh newWater = new WaterMesh(result.water, result.cx, result.cz);
             ChunkMesh oldSolid = meshes.put(key, newSolid);
