@@ -3,11 +3,12 @@
 ## Estado
 
 - Etapa 1 (separación visual sin pérdida): implementada en la rama de trabajo; pendiente de compilación y prueba en dispositivo.
-- Etapa 2 (elegibilidad conservadora): clasificador inicial implementado; aún no conectado a selección de malla ni probado en dispositivo.
-- Etapa 3 (prototipo de superficie y bordes): `buildSurfaceLod()` genera mallas CPU de paso 2 (LOD1) y paso 4 (LOD2), conserva una banda perimetral a resolución completa y construye paredes laterales conservadoras frente a vecinos más bajos. No se publica en GPU ni sustituye la malla normal.
-- Etapa 4 (coordinación de vecindario): compuerta conservadora implementada en `LodCoordinator`; exige que los ocho vecinos estén elegibles y soliciten el mismo nivel. Todavía no está conectada al renderer.
-- La selección y publicación real de LOD siguen pendientes; todos los chunks continúan dibujándose en LOD0.
-- El LOD todavía no está activo y no cambia el formato de mundos, las partidas guardadas ni el protocolo LAN.
+- Etapa 2 (elegibilidad conservadora): clasificador conectado al renderer; el chunk central debe estar intacto y ser terreno natural. Pendiente de prueba en dispositivo.
+- Etapa 3 (superficie y bordes): `buildSurfaceLod()` genera mallas CPU de paso 2 (LOD1) y paso 4 (LOD2), conserva una banda perimetral a resolución completa y construye paredes laterales conservadoras. El renderer ya puede publicar esta malla después de validar el vecindario y la revisión.
+- Etapa 4 (coordinación y renderer): conectada a la generación asíncrona. Se capturan centro y ocho vecinos bajo un mismo bloqueo; se valida el centro completo y las columnas de borde de los ocho vecinos. Los vecinos pueden usar niveles distintos porque la banda perimetral conserva resolución completa.
+- Selección actual: LOD0 en anillos 0–1, LOD1 a partir del anillo 2 y LOD2 en el anillo exterior cuando el radio es 3 o 4. Cualquier condición dudosa fuerza LOD0.
+- Las mallas CPU llevan revisión y nivel solicitado; el renderer descarta resultados obsoletos y publica/reemplaza recursos GPU en el hilo GL. El nivel efectivo queda registrado en `ChunkMesh`.
+- El LOD es visual y no cambia el formato de mundos, las partidas guardadas ni el protocolo LAN. Sigue pendiente la compilación y la validación visual en dispositivo.
 
 ## Hallazgos de la inspección
 
@@ -67,12 +68,16 @@ Los bloques cúbicos personalizados de mods se consideran contenido especial por
 - Las cuatro esquinas validan las dos columnas laterales y la columna diagonal. Si no coinciden en altura, se rechaza el LOD para evitar un cierre ambiguo.
 - Las columnas vecinas deben ser naturales, continuas y sin bloques especiales. El renderer todavía no consume estas mallas: LOD0 sigue activo.
 
-### Etapa 4 — Coordinación de niveles (compuerta inicial implementada)
+### Etapa 4 — Coordinación y publicación asíncrona (integrada; falta prueba en dispositivo)
 
-- `LodCoordinator.resolveLevel()` acepta LOD1 o LOD2 únicamente si los ocho vecinos también solicitan exactamente ese nivel y todos pasaron la validación de superficie.
-- Si falta un arreglo, su tamaño no es ocho, un vecino no es elegible o los niveles difieren, devuelve LOD0.
-- LOD0 no requiere elegibilidad de vecinos y funciona como fallback universal.
-- La clase es determinista y no toca mundo, guardado, LAN ni OpenGL. Aún falta conectarla a la captura de snapshots, a la selección por distancia y al renderer; por tanto, no activa LOD visual.
+- `World.copyChunkNeighborhood()` captura los nueve chunks y el estado de modificación bajo un mismo bloqueo.
+- `ChunkMesher.isSafeForSurfaceLod()` rechaza un centro modificado, con cuevas, agua, vegetación, bloques especiales o terreno no natural.
+- `isSafeForLodBoundary()` comprueba las columnas que realmente tocan cada vecino cardinal y las esquinas diagonales. Una edición interior de un vecino no invalida una costura que no toca.
+- `LodCoordinator.resolveLevel()` exige que los ocho bordes vecinos sean elegibles; permite niveles solicitados distintos porque cada malla gruesa conserva una banda perimetral completa y construye sus paredes desde el mismo snapshot.
+- El renderer solicita LOD0/1/2 según la distancia, construye en workers y publica en GL. Si una transición falla, usa la malla LOD0 completa.
+- Al cambiar la banda de distancia se invalida el trabajo pendiente mediante revisiones. Las ediciones en bordes y esquinas invalidan también los chunks que comparten esa costura.
+- Los cambios de agua en bordes conservan sus coordenadas reales al invalidar mallas vecinas.
+- LOD0 sigue siendo el fallback universal. No se altera el mundo, guardado ni LAN.
 
 ### Etapa 5 — Objetos y selección adaptativa
 
@@ -86,10 +91,10 @@ Los bloques cúbicos personalizados de mods se consideran contenido especial por
 - La separación de mallas no cambia la geometría visible en LOD0.
 - No se pierden bloques ni aparecen huecos en cuevas, construcciones, árboles, vegetación, agua o contenido de mods.
 - No aparecen grietas en los límites entre niveles, incluidos bordes planos, perfiles variables y esquinas.
-- Las columnas vecinas ausentes o con contenido no natural provocan fallback a LOD0; la coordinación explícita con el estado de modificación de vecinos queda pendiente de integración.
+- Las columnas vecinas ausentes o con contenido no natural provocan fallback a LOD0; las capturas de vecindario son atómicas.
 - Los perfiles variables se subdividen por segmento; los cruces se triangulan y las esquinas que no comparten altura provocan fallback a LOD0.
 - Las ediciones siguen visibles después de reconstruir una malla.
-- Los resultados asíncronos obsoletos no sustituyen mallas nuevas.
+- Los resultados asíncronos obsoletos o de una banda de distancia anterior no sustituyen mallas nuevas.
 - Se documentan mediciones comparables de vértices, bytes y tiempo de construcción.
 - Si una condición de seguridad no puede demostrarse, el chunk se dibuja en LOD0.
 
@@ -100,6 +105,8 @@ Los bloques cúbicos personalizados de mods se consideran contenido especial por
 - `engine/render/ChunkMesh.java`
 - `engine/render/ChunkRenderer.java`
 - `world/LodCoordinator.java`
+- `world/World.java` (captura atómica de vecindario)
+- `engine/render/NoxelRenderer.java` (invalidación de bordes de agua)
 - Posteriormente, metadatos de clasificación visual en el registro de contenido y documentación para mods.
 
 No se deben modificar `WorldSave`, el formato de guardado ni el protocolo de red para implementar LOD.
