@@ -1,61 +1,103 @@
 # SolraCraft
 
-SolraCraft is an Android voxel sandbox project derived from the community-shared **Noxel3D** codebase.
+**SolraCraft** es un proyecto de sandbox voxel 3D para Android, basado en el código comunitario original **Noxel3D**. Esta continuación busca fortalecer el motor existente, mejorar su rendimiento en dispositivos móviles y ampliar sus herramientas sin perder compatibilidad innecesariamente.
 
-The project is being continued and expanded by **SolracTabMX**. The goal is to evolve the existing Android voxel engine while preserving its useful systems and documenting every substantial change.
+**Idioma principal:** español. **Segundo idioma:** inglés. La aplicación inicia en español y permite cambiar el idioma desde Ajustes.
 
-## Current foundation
+[English version / Versión en inglés](README.en.md)
 
-- Android application with an OpenGL ES 3.0 rendering requirement.
-- Procedural voxel worlds, chunks, block meshing and terrain generation.
-- Block and item content definitions, inventory and crafting.
-- First-person movement, touch controls and world interaction.
-- Audio effects and ambient sound assets.
-- LAN/multiplayer networking components.
-- A small functional scripting language and `.noxelmod` mod archive format.
-- Internal 3D item modelling tools.
+## Estado del proyecto
 
-## Project identity
+El proyecto se encuentra en desarrollo activo. Los cambios recientes se han centrado en la identidad de SolraCraft, la seguridad del sistema de mods, el recorrido de bloques, la generación y construcción asíncrona de chunks, y la sincronización de datos del mundo.
 
-- App name: **SolraCraft**
-- Android namespace: `com.solractabmx.craft`
-- Maintainer of this continuation: **SolracTabMX**
-- Original project name: **Noxel3D**
+> **Importante:** todavía no se ha ejecutado una compilación Android completa ni pruebas dentro del juego para esta rama. Los cambios descritos como revisados han pasado inspección estática del código, no una validación de ejecución.
 
-> The Android resource namespace is `com.solractabmx.craft`. The existing engine classes intentionally remain in the legacy `com.noxel3d` Java package for this compatibility pass; the launcher and game activities explicitly import SolraCraft's generated `R` class, and the manifest names those legacy activity classes directly. A full source-package relocation is deferred until the engine has a reliable build/test baseline.
+## Base actual del motor
 
-## Build environment
+- Aplicación Android que requiere OpenGL ES 3.0.
+- Mundo voxel con chunks y generación procedural de terreno.
+- Renderizado de bloques y mallas sólidas y de agua.
+- Movimiento en primera persona, controles táctiles y colisiones.
+- Inventario, objetos, recetas y fabricación.
+- Efectos de sonido y audio ambiental.
+- Componentes de multijugador por red local (LAN).
+- Lenguaje funcional de scripts y formato de mods `.noxelmod`.
+- Herramientas internas para modelos 3D de objetos.
 
-The repository currently uses the CodeAssist `module.toml` project format. The app module targets Android SDK 36, with minimum SDK 29 and target SDK 36. The source language level is Java 8.
+## Mejoras incorporadas en esta continuación
 
-A complete Gradle wrapper/build setup is not currently present in the repository root, so the project should be opened with a compatible CodeAssist environment until the build system is standardized.
+- Identidad de aplicación SolraCraft y namespace Android `com.solractabmx.craft`.
+- Límites de tamaño y cantidad para archivos de mods.
+- Límite de conexiones simultáneas del servidor LAN y tiempo máximo para completar el saludo inicial.
+- Recorrido DDA para seleccionar bloques.
+- Generación de chunks mediante una cola de trabajo acotada.
+- Construcción de mallas sólidas y de agua en hilos de trabajo, con creación de recursos OpenGL en el hilo gráfico.
+- Copias sincronizadas de regiones del mundo para evitar leer bloques mientras se modifican.
+- Lecturas de bloques sin generación síncrona en las rutas críticas de física y raycast.
+- Cola de mensajes multijugador limitada y procesamiento por presupuesto de fotogramas.
+- Interfaz con español predeterminado e inglés seleccionable.
 
-## Modding
+## Idiomas
 
-The existing mod format and Noxel scripting language are retained for compatibility. See:
+Los recursos de idioma se organizan de esta manera:
 
-- [Mod API](docs/API.md)
-- [Noxel scripting language](docs/LANGUAGE.md)
-- [Internal 3D modelling](docs/MODELLING.md)
-- [Example mods](examples/)
+- `app/src/main/res/values/strings.xml`: español, idioma principal y predeterminado.
+- `app/src/main/res/values-en/strings.xml`: inglés.
+- `LocaleManager.java`: aplica el idioma seleccionado antes de cargar las pantallas.
+- `GameSettings.java`: guarda la preferencia de idioma en el dispositivo.
 
-## Roadmap
+La selección se realiza desde **Ajustes → Idioma**. Cambiarla reinicia la pantalla principal para aplicar los recursos. Los nombres de mundos, nombres de mods y contenido creado por usuarios se conservan tal como fueron escritos.
 
-1. Establish a reproducible build/test baseline, then decide whether relocating the legacy engine package is worth the compatibility risk.
-2. Audit and stabilize world generation, chunk meshing, rendering and persistence.
-3. Improve mobile performance, touch controls and graphics settings.
-4. Expand the mod API and add safer mod validation.
-5. Introduce Kotlin incrementally for new Android-facing modules without destabilizing the existing Java engine.
-6. Add automated checks and reproducible build instructions.
+## Identidad y compatibilidad
 
-## Credits and provenance
+- Nombre de la aplicación: **SolraCraft**
+- Namespace Android: `com.solractabmx.craft`
+- Responsable de esta continuación: **SolracTabMX**
+- Nombre del proyecto original: **Noxel3D**
 
-SolraCraft is a continuation/derivative of the community-shared Noxel3D project. The upstream project name and its existing implementation are acknowledged; this repository does not claim that the original Noxel3D implementation was authored by SolracTabMX.
+El namespace de recursos Android es `com.solractabmx.craft`. Las clases existentes del motor permanecen temporalmente en el paquete Java `com.noxel3d` para reducir riesgos durante la migración. Las actividades y referencias a recursos se enlazan explícitamente. La reubicación completa de paquetes queda pendiente hasta disponer de una base de compilación y pruebas reproducible.
 
-The upstream source repository URL and original author's public attribution were not included in the files available during this migration. If those details are recovered, they should be added here.
+## Estructura y documentación
 
-SolracTabMX is responsible for the SolraCraft continuation, its new identity, and future changes made in this repository.
+- [API para mods](docs/API.es.md)
+- [Lenguaje de scripts Noxel](docs/LANGUAGE.es.md)
+- [Modelado 3D interno](docs/MODELLING.es.md)
+- [Créditos y procedencia](docs/ATTRIBUTION.md)
+- [Índice de documentación](docs/README.md)
+- [Ejemplos de mods](examples/)
 
-## License
+Los documentos originales en inglés se conservan en `docs/API.md`, `docs/LANGUAGE.md` y `docs/MODELLING.md`.
 
-No standalone license file was present in the imported repository at the time this README was prepared. The community's publication rules are the stated basis for this continuation; a standard SPDX license should only be added once the exact redistribution and relicensing terms for the upstream code and bundled assets have been confirmed.
+## Entorno de desarrollo y compilación
+
+El repositorio utiliza actualmente el formato de proyecto CodeAssist definido en `app/module.toml`.
+
+- SDK de compilación: Android SDK 36.
+- SDK mínimo: 29.
+- SDK objetivo: 36.
+- Nivel de lenguaje del motor actual: Java 8.
+- No hay un Gradle Wrapper ni una configuración Gradle estándar en la raíz del repositorio.
+
+Por ahora, abre el proyecto con una versión de CodeAssist compatible con `module.toml`. La estandarización del sistema de compilación y la incorporación de pruebas automatizadas forman parte del trabajo pendiente.
+
+## Hoja de ruta
+
+1. Establecer una compilación reproducible y pruebas automatizadas.
+2. Probar en dispositivos reales el streaming de chunks, las colisiones y la edición de bloques.
+3. Medir FPS, memoria y tiempos de generación en dispositivos de distintas capacidades.
+4. Seguir revisando física, fluidos, persistencia y sincronización LAN.
+5. Mejorar controles táctiles, ajustes gráficos y experiencia de juego.
+6. Ampliar la API de mods con validaciones seguras.
+7. Incorporar Kotlin gradualmente en módulos nuevos de Android sin reescribir de golpe el motor Java.
+
+## Créditos y procedencia
+
+SolraCraft es una continuación del proyecto comunitario **Noxel3D**. Se reconoce el nombre y la implementación original; este repositorio no atribuye esa autoría original a SolracTabMX.
+
+El proyecto fue obtenido de un foro de desarrolladores cuyas reglas, según la información proporcionada para esta continuación, permiten publicar trabajos originales o de código abierto para su uso, modificación o consumo. El repositorio importado no incluía el nombre del autor original ni una licencia independiente. Si se recuperan la publicación original, el autor o los términos exactos de redistribución, se añadirán aquí sin inventar atribuciones.
+
+**SolracTabMX** es responsable de la identidad SolraCraft y de los cambios originales realizados en esta continuación.
+
+## Licencia
+
+No se encontró un archivo de licencia independiente en el código importado. No se declara MIT, Apache-2.0 ni otra licencia SPDX hasta confirmar que los términos del código original y de todos los recursos incluidos permiten esa redistribución y relicenciamiento.
