@@ -100,34 +100,8 @@ public final class ChunkMesher {
         return block == BlockType.LOG || block == BlockType.LEAVES || BlockType.isCross(block);
     }
 
-    /** Legacy combined-layer helpers retained for existing callers. */
+    /** Counts only faces belonging to the requested visual layer. */
     private static int countGreedyFaces(byte[] blocks, boolean objects) {
-        return countGreedyFaces(blocks, false) + countGreedyFaces(blocks, true);
-    }
-
-    private static void emitGreedyFaces(FloatBuffer fb, byte[] blocks, int originX, int originZ, boolean objects) {
-        emitGreedyFaces(fb, blocks, originX, originZ, false);
-        emitGreedyFaces(fb, blocks, originX, originZ, true);
-    }
-
-    /** CPU-only greedy mesh build from immutable data; safe on worker threads. */
-    public static MeshData build(Snapshot snapshot, int cx, int cz, int[] hidden) {
-        int originX = cx * World.CHUNK_SIZE, originZ = cz * World.CHUNK_SIZE;
-        byte[] blocks = snapshot.blocks.clone();
-        if (hidden != null) {
-            int hx = hidden[0] - originX + 1, hy = hidden[1] - World.MIN_Y + 1, hz = hidden[2] - originZ + 1;
-            if (hx >= 0 && hx < W && hy >= 0 && hy < H && hz >= 0 && hz < D) blocks[index(hx, hy, hz)] = BlockType.AIR;
-        }
-        int quads = countGreedyFaces(blocks);
-        int verts = Math.addExact(Math.multiplyExact(quads, 6), countCrossVertices(blocks));
-        FloatBuffer fb = allocateMeshBuffer((long) verts * FLOATS_PER_VERTEX);
-        emitGreedyFaces(fb, blocks, originX, originZ);
-        emitCrossBlocks(fb, blocks, originX, originZ);
-        fb.flip();
-        return new MeshData(fb, verts);
-    }
-
-    private static int countGreedyFaces(byte[] blocks) {
         int count = 0;
         for (int face = 0; face < 6; face++) {
             int slices = face == 2 || face == 3 ? World.SIZE_Y : World.CHUNK_SIZE;
@@ -141,16 +115,13 @@ public final class ChunkMesher {
         return count;
     }
 
-    private static int countCrossVertices(byte[] blocks) {
-        int count = 0;
-        for (int x = 0; x < World.CHUNK_SIZE; x++)
-            for (int y = 0; y < World.SIZE_Y; y++)
-                for (int z = 0; z < World.CHUNK_SIZE; z++)
-                    if (BlockType.isCross(blocks[index(x + 1, y + 1, z + 1)])) count += 12;
-        return count;
+    /** Legacy combined-layer helper retained for existing callers. */
+    private static int countGreedyFaces(byte[] blocks) {
+        return Math.addExact(countGreedyFaces(blocks, false), countGreedyFaces(blocks, true));
     }
 
-    private static void emitGreedyFaces(FloatBuffer fb, byte[] blocks, int originX, int originZ) {
+    /** Emits faces belonging to one visual layer. */
+    private static void emitGreedyFaces(FloatBuffer fb, byte[] blocks, int originX, int originZ, boolean objects) {
         for (int face = 0; face < 6; face++) {
             int slices = face == 2 || face == 3 ? World.SIZE_Y : World.CHUNK_SIZE;
             int height = face == 2 || face == 3 ? World.CHUNK_SIZE : World.SIZE_Y;
@@ -160,6 +131,12 @@ public final class ChunkMesher {
                 consumeGreedyMask(mask, World.CHUNK_SIZE, height, fb, face, slice, originX, originZ, true);
             }
         }
+    }
+
+    /** Legacy combined-layer helper retained for existing callers. */
+    private static void emitGreedyFaces(FloatBuffer fb, byte[] blocks, int originX, int originZ) {
+        emitGreedyFaces(fb, blocks, originX, originZ, false);
+        emitGreedyFaces(fb, blocks, originX, originZ, true);
     }
 
     /** -1 means hidden; otherwise the atlas tile identifies merge-compatible faces. */
