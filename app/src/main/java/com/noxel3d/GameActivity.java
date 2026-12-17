@@ -174,6 +174,7 @@ public class GameActivity extends Activity {
     /** A save read before the renderer exists: its dropped items are restored when it is made. */
     private WorldSave.Data loadedData;
     private WorldRestoreTask restoreTask;
+    private Map<Long, Byte> pendingRestoreEdits;
     private volatile boolean worldRestoreInProgress;
 
     private InventoryModel inventory;
@@ -393,6 +394,13 @@ public class GameActivity extends Activity {
         glView.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
         glView.onResume();
         rendererStarted = true;
+        if (pendingRestoreEdits != null && !pendingRestoreEdits.isEmpty()) {
+            worldRestoreInProgress = true;
+            restoreTask = new WorldRestoreTask(world, renderer::queueWorldTask, pendingRestoreEdits,
+                    completed -> worldRestoreInProgress = !completed);
+            restoreTask.start();
+            pendingRestoreEdits = null;
+        }
     }
 
     private static final Pattern AXIS = Pattern.compile("(?<=^|\\s)[XYZ](?=\\s)");
@@ -1233,10 +1241,8 @@ public class GameActivity extends Activity {
             return;
         }
         if (!d.edits.isEmpty()) {
-            worldRestoreInProgress = true;
-            restoreTask = new WorldRestoreTask(world, uiHandler, d.edits,
-                    completed -> worldRestoreInProgress = !completed);
-            restoreTask.start();
+            // The renderer applies these edits on its GL thread after it starts.
+            pendingRestoreEdits = d.edits;
         }
         savedTypes = d.types;
         savedCounts = d.counts;
