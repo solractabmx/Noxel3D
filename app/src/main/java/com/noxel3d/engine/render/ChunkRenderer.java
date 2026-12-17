@@ -50,6 +50,7 @@ public final class ChunkRenderer {
     // These collections are accessed only from the GL thread.
     private final Set<Long> dirtyMeshes = ConcurrentHashMap.newKeySet();
     private final Map<Long, Long> meshRevisions = new HashMap<>();
+    private long nextMeshRevision;
     private volatile boolean shutDown;
 
     private static final class MeshResult {
@@ -93,7 +94,7 @@ public final class ChunkRenderer {
 
     private void markDirty(int cx, int cz) {
         long key = World.chunkKey(cx, cz);
-        meshRevisions.put(key, meshRevisions.getOrDefault(key, 0L) + 1L);
+        meshRevisions.put(key, ++nextMeshRevision);
         dirtyMeshes.add(key);
     }
 
@@ -190,7 +191,12 @@ public final class ChunkRenderer {
         long key = World.chunkKey(cx, cz);
         if (!pendingMeshes.add(key)) return false;
 
-        final long revision = meshRevisions.getOrDefault(key, 0L);
+        Long currentRevision = meshRevisions.get(key);
+        if (currentRevision == null) {
+            currentRevision = ++nextMeshRevision;
+            meshRevisions.put(key, currentRevision);
+        }
+        final long revision = currentRevision;
         final int[] hiddenSnapshot = hidden == null ? null : hidden.clone();
 
         try {
@@ -229,11 +235,12 @@ public final class ChunkRenderer {
             long key = World.chunkKey(result.cx, result.cz);
             long dx = Math.abs((long) result.cx - playerCx);
             long dz = Math.abs((long) result.cz - playerCz);
-            long currentRevision = meshRevisions.getOrDefault(key, 0L);
+            long currentRevision = meshRevisions.getOrDefault(key, -1L);
 
             if (result.revision != currentRevision) {
                 pendingMeshes.remove(key);
-                dirtyMeshes.add(key);
+                if (dx <= keepRadius && dz <= keepRadius) dirtyMeshes.add(key);
+                else dirtyMeshes.remove(key);
                 continue;
             }
             if (dx > keepRadius || dz > keepRadius || !hasMeshingNeighborhood(result.cx, result.cz)) {
