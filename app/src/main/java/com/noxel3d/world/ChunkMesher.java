@@ -62,6 +62,48 @@ public final class ChunkMesher {
         return new Snapshot(originX, originZ, world.copyChunkRegion(cx, cz));
     }
 
+    /** Immutable 3x3 snapshot captured atomically by World. */
+    public static final class NeighborhoodSnapshot {
+        private final Snapshot[] snapshots;
+        private final boolean[] modified;
+
+        private NeighborhoodSnapshot(Snapshot[] snapshots, boolean[] modified) {
+            this.snapshots = snapshots;
+            this.modified = modified;
+        }
+
+        public Snapshot center() {
+            return snapshots[4];
+        }
+
+        public Snapshot neighbor(int dx, int dz) {
+            if (dx < -1 || dx > 1 || dz < -1 || dz > 1 || (dx == 0 && dz == 0)) {
+                throw new IllegalArgumentException("Invalid LOD neighbor offset");
+            }
+            return snapshots[(dz + 1) * 3 + dx + 1];
+        }
+
+        public boolean centerModified() {
+            return modified[4];
+        }
+    }
+
+    /** Captures all nine chunks and modification flags under one World lock. */
+    public static NeighborhoodSnapshot snapshotNeighborhood(World world, int cx, int cz) {
+        World.ChunkNeighborhoodData data = world.copyChunkNeighborhood(cx, cz);
+        Snapshot[] snapshots = new Snapshot[9];
+        for (int dz = -1; dz <= 1; dz++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                int index = (dz + 1) * 3 + dx + 1;
+                snapshots[index] = new Snapshot(
+                        (cx + dx) * World.CHUNK_SIZE,
+                        (cz + dz) * World.CHUNK_SIZE,
+                        data.regions[index]);
+            }
+        }
+        return new NeighborhoodSnapshot(snapshots, data.modified);
+    }
+
     /**
      * Conservative gate for a future surface-only terrain LOD.
      *
@@ -97,6 +139,43 @@ public final class ChunkMesher {
             }
         }
         return true;
+    }
+
+    /**
+     * Checks only the edge columns of a neighbor that touch this chunk. Its interior
+     * may contain edits without affecting this chunk's stitched boundary.
+     */
+    public static boolean isSafeForLodBoundary(Snapshot neighbor, int dx, int dz) {
+        if (neighbor == null || dx < -1 || dx > 1 || dz < -1 || dz > 1
+                || (dx == 0 && dz == 0)) return false;
+        int size = World.CHUNK_SIZE;
+        if (dx != 0 && dz != 0) {
+            int x = neighbor.originX + (dx < 0 ? size - 1 : 0);
+            int z = neighbor.originZ + (dz < 0 ? size - 1 : 0);
+            return isSafeSurfaceColumn(neighbor, x, z);
+        }
+        if (dx != 0) {
+            int x = neighbor.originX + (dx < 0 ? size - 1 : 0);
+            for (int i = 0; i < size; i++) {
+                if (!isSafeSurfaceColumn(neighbor, x, neighbor.originZ + i)) return false;
+            }
+            return true;
+        }
+        int z = neighbor.originZ + (dz < 0 ? size - 1 : 0);
+        for (int i = 0; i < size; i++) {
+            if (!isSafeSurfaceColumn(neighbor, neighbor.originX + i, z)) return false;
+        }
+        return true;
+    }
+
+    private static boolean isSafeSurfaceColumn(Snapshot snapshot, int x, int z) {
+        try {
+            int topY = findSurfaceY(snapshot, x, z);
+            byte top = snapshot.get(x, topY, z);
+            return top == BlockType.GRASS || top == BlockType.DIRT;
+        } catch (IllegalStateException unsafe) {
+            return false;
+        }
     }
 
     /**
