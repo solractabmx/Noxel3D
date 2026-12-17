@@ -1241,7 +1241,8 @@ public class GameActivity extends Activity {
             return;
         }
         if (!d.edits.isEmpty()) {
-            // The renderer applies these edits on its GL thread after it starts.
+            // Protect the original save even if renderer startup fails.
+            worldRestoreInProgress = true;
             pendingRestoreEdits = d.edits;
         }
         savedTypes = d.types;
