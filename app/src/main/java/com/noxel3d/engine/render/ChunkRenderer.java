@@ -69,6 +69,7 @@ public final class ChunkRenderer {
     private final AtomicLong staleMeshResults = new AtomicLong();
     private final AtomicLong lodFallbacks = new AtomicLong();
     private volatile String performanceSnapshot = "Performance monitor warming up...";
+    private volatile boolean performanceEnabled;
 
     private static final class MeshResult {
         final int cx, cz;
@@ -134,6 +135,7 @@ public final class ChunkRenderer {
     }
 
     public String performanceSnapshot() { return performanceSnapshot; }
+    public void setPerformanceEnabled(boolean enabled) { performanceEnabled = enabled; }
 
     public void update(int playerCx, int playerCz) {
         if (shutDown) return;
@@ -308,9 +310,11 @@ public final class ChunkRenderer {
                     }
                     MeshData objects = parts.objects;
                     MeshData water = ChunkMesher.buildWater(snapshot, cx, cz);
-                    meshBuildNanos.addAndGet(System.nanoTime() - buildStarted);
-                    meshBuildSamples.incrementAndGet();
-                    if (requestedLevel > LodCoordinator.LOD0 && resolvedLod == LodCoordinator.LOD0) {
+                    if (performanceEnabled) {
+                        meshBuildNanos.addAndGet(System.nanoTime() - buildStarted);
+                        meshBuildSamples.incrementAndGet();
+                    }
+                    if (performanceEnabled && requestedLevel > LodCoordinator.LOD0 && resolvedLod == LodCoordinator.LOD0) {
                         lodFallbacks.incrementAndGet();
                     }
                     if (!shutDown && !Thread.currentThread().isInterrupted()) {
@@ -360,7 +364,7 @@ public final class ChunkRenderer {
             long currentRevision = meshRevisions.getOrDefault(key, -1L);
 
             if (result.revision != currentRevision) {
-                staleMeshResults.incrementAndGet();
+                if (performanceEnabled) staleMeshResults.incrementAndGet();
                 pendingMeshes.remove(key);
                 if (dx <= keepRadius && dz <= keepRadius) dirtyMeshes.add(key);
                 else dirtyMeshes.remove(key);
@@ -394,6 +398,7 @@ public final class ChunkRenderer {
     }
 
     private void publishPerformanceSnapshot() {
+        if (!performanceEnabled) return;
         int lod0 = 0, lod1 = 0, lod2 = 0, vertices = 0;
         long gpuBytes = 0L;
         for (ChunkMesh mesh : meshes.values()) {
