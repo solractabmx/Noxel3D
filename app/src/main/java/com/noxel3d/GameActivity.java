@@ -159,6 +159,15 @@ public class GameActivity extends Activity {
     private int cursorCount;
     private View pauseRoot;
     private View gameSettingsRoot;
+    private TextView performanceOverlay;
+    private TextView performanceMenuItem;
+    private final Runnable performanceTicker = new Runnable() {
+        @Override public void run() {
+            if (performanceOverlay == null || performanceOverlay.getVisibility() != View.VISIBLE) return;
+            if (renderer != null) performanceOverlay.setText(renderer.performanceText() + "\\n\\nTap to hide");
+            uiHandler.postDelayed(this, 500L);
+        }
+    };
     private TextView[] gLook, gFly, gFps, gHaptics, gLight;
     private TimeMode timeMode = TimeMode.CYCLE;
     private WorldSave save;
@@ -286,6 +295,7 @@ public class GameActivity extends Activity {
         uiHandler.postDelayed(autoSave, AUTOSAVE_MS);
 
         glView = findViewById(R.id.gl_surface);
+        setupPerformanceMonitorUi();
         glView.setEGLContextClientVersion(3);
         glView.setPreserveEGLContextOnPause(true);
         glView.setOnTouchListener(new TouchLookController(camera, actions, false));
@@ -534,6 +544,23 @@ public class GameActivity extends Activity {
         findViewById(R.id.btn_pause_host).setOnClickListener(v -> hostFromPause());
         findViewById(R.id.btn_pause_debug).setOnClickListener(v -> restartWith(MODE_DEBUG, false));
 
+        LinearLayout pauseCard = (LinearLayout) pauseRoot.getChildAt(0);
+        android.widget.ScrollView pauseScroll = (android.widget.ScrollView) pauseCard.getChildAt(1);
+        LinearLayout pauseItems = (LinearLayout) pauseScroll.getChildAt(0);
+        performanceMenuItem = new TextView(this);
+        performanceMenuItem.setTag("ui_button");
+        performanceMenuItem.setTextColor(Color.WHITE);
+        performanceMenuItem.setTextSize(15f);
+        performanceMenuItem.setGravity(Gravity.CENTER_VERTICAL);
+        performanceMenuItem.setPadding(dp(12), dp(12), dp(12), dp(12));
+        performanceMenuItem.setOnClickListener(v -> {
+            boolean show = performanceOverlay == null || performanceOverlay.getVisibility() != View.VISIBLE;
+            setPerformanceMonitorVisible(show);
+            if (show) resumeGame();
+        });
+        pauseItems.addView(performanceMenuItem, Math.max(0, pauseItems.getChildCount() - 1));
+        refreshPerformanceMenuItem();
+
         gLook = new TextView[]{findViewById(R.id.g_look_low), findViewById(R.id.g_look_normal), findViewById(R.id.g_look_high)};
         gFly = new TextView[]{findViewById(R.id.g_fly_slow), findViewById(R.id.g_fly_normal), findViewById(R.id.g_fly_fast)};
         gFps = new TextView[]{findViewById(R.id.g_fps_on), findViewById(R.id.g_fps_off)};
@@ -563,6 +590,49 @@ public class GameActivity extends Activity {
         gLight[0].setOnClickListener(x -> { setLighting(true); refreshGameChips(); });
         gLight[1].setOnClickListener(x -> { setLighting(false); refreshGameChips(); });
         refreshGameChips();
+    }
+
+    private void setupPerformanceMonitorUi() {
+        FrameLayout gameRoot = (FrameLayout) glView.getParent();
+        performanceOverlay = new TextView(this);
+        performanceOverlay.setTextColor(Color.WHITE);
+        performanceOverlay.setTextSize(11f);
+        performanceOverlay.setTypeface(Typeface.MONOSPACE);
+        performanceOverlay.setPadding(dp(12), dp(10), dp(12), dp(10));
+        GradientDrawable panel = new GradientDrawable();
+        panel.setColor(0xE61A2430);
+        panel.setCornerRadius(dp(12));
+        panel.setStroke(dp(1), 0x667CFC8A);
+        performanceOverlay.setBackground(panel);
+        performanceOverlay.setClickable(true);
+        performanceOverlay.setOnClickListener(v -> setPerformanceMonitorVisible(false));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                Math.min(dp(310), getResources().getDisplayMetrics().widthPixels - dp(24)),
+                FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
+        lp.setMargins(dp(8), dp(42), dp(8), dp(8));
+        gameRoot.addView(performanceOverlay, lp);
+        setPerformanceMonitorVisible(settings.showPerformanceMonitor());
+    }
+
+    private void setPerformanceMonitorVisible(boolean visible) {
+        if (performanceOverlay == null) return;
+        settings.setShowPerformanceMonitor(visible);
+        performanceOverlay.setVisibility(visible ? View.VISIBLE : View.GONE);
+        uiHandler.removeCallbacks(performanceTicker);
+        if (visible) {
+            if (renderer != null) performanceOverlay.setText(renderer.performanceText() + "\\n\\nTap to hide");
+            uiHandler.postDelayed(performanceTicker, 500L);
+        }
+        refreshPerformanceMenuItem();
+    }
+
+    private void refreshPerformanceMenuItem() {
+        if (performanceMenuItem == null || settings == null) return;
+        boolean english = "en".equals(settings.language());
+        boolean visible = settings.showPerformanceMonitor();
+        performanceMenuItem.setText(english
+                ? (visible ? "Hide performance monitor" : "Show performance monitor")
+                : (visible ? "Ocultar monitor de rendimiento" : "Mostrar monitor de rendimiento"));
     }
 
     /** Turns lighting on or off, for the next frame and for later games. */
@@ -1312,6 +1382,7 @@ public class GameActivity extends Activity {
     protected void onDestroy() {
         super.onDestroy();
         uiHandler.removeCallbacks(inventoryRefresh);
+        uiHandler.removeCallbacks(performanceTicker);
         uiHandler.removeCallbacks(autoSave);
         uiHandler.removeCallbacks(craftTicker);
         uiHandler.removeCallbacks(survivalTicker);
