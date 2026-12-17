@@ -70,8 +70,9 @@ public final class GameSettings {
     }
 
     /** 2 Near, 3 Balanced, 4 Far chunks. */
-    public int renderDistance() { return Math.max(2, Math.min(4, prefs.getInt("render_distance", 4))); }
-    public void setRenderDistance(int chunks) { prefs.edit().putInt("render_distance", Math.max(2, Math.min(4, chunks))).apply(); }
+    public int renderDistance() { int value = prefs.getInt("render_distance", 0);
+        return value == 0 ? 0 : Math.max(2, Math.min(4, value)); }
+    public void setRenderDistance(int chunks) { prefs.edit().putInt("render_distance", chunks == 0 ? 0 : Math.max(2, Math.min(4, chunks))).apply(); }
 
     public boolean haptics() {
         return prefs.getBoolean("haptics", true);
