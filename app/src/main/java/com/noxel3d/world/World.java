@@ -113,7 +113,7 @@ public final class World {
     }
 
     /** Every block changed by players so far. Safe to call from any thread. */
-    public Map<Long, Byte> editsSnapshot() {
+    public synchronized Map<Long, Byte> editsSnapshot() {
         return new HashMap<>(edits);
     }
 
