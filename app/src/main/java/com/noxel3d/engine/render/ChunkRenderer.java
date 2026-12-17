@@ -1,13 +1,15 @@
 package com.noxel3d.engine.render;
 
+import com.noxel3d.world.Chunk;
 import com.noxel3d.world.ChunkMesher;
 import com.noxel3d.world.MeshData;
 import com.noxel3d.world.World;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
+import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -17,34 +19,53 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Keeps meshes for chunks around the player. Builds the nearest missing chunks
- * first, a few per frame, and frees the ones that fall out of range.
+ * Streams terrain and builds CPU meshes asynchronously. All World access and all
+ * OpenGL resource creation/deletion remain on the GL thread.
  */
 public final class ChunkRenderer {
 
     public static final int RENDER_RADIUS = 4;
     private static final int BUILDS_PER_FRAME = 2;
+    private static final int MESH_REQUESTS_PER_FRAME = 3;
     private static final int UNLOAD_MARGIN = 2;
-    /** Chunks closer than this are always drawn, so nothing pops in next to you. */
     private static final float NEAR_ALWAYS = 24f;
-    /** Chunks whose direction is more than about 105 degrees behind the view are skipped. */
     private static final float BEHIND_LIMIT = -0.25f;
 
     private final World world;
     private final Map<Long, ChunkMesh> meshes = new HashMap<>();
-    private final java.util.Map<Long, WaterMesh> waters = new java.util.HashMap<>();
+    private final Map<Long, WaterMesh> waters = new HashMap<>();
     private int[] hidden;
 
-    /** Worker threads only generate CPU-side block data; all World publication and GL work stays here. */
-    private final ThreadPoolExecutor generationPool = new ThreadPoolExecutor(
+    private final ThreadPoolExecutor workers = new ThreadPoolExecutor(
             2, 2, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(64), runnable -> {
-                Thread thread = new Thread(runnable, "SolraCraft-ChunkGen");
+                Thread thread = new Thread(runnable, "SolraCraft-WorldWorker");
                 thread.setPriority(Thread.NORM_PRIORITY - 1);
                 return thread;
             }, new ThreadPoolExecutor.AbortPolicy());
+
     private final Set<Long> pendingGeneration = ConcurrentHashMap.newKeySet();
-    private final ConcurrentLinkedQueue<com.noxel3d.world.Chunk> generatedChunks =
-            new ConcurrentLinkedQueue<>();
+    private final ConcurrentLinkedQueue<Chunk> generatedChunks = new ConcurrentLinkedQueue<>();
+    private final Set<Long> pendingMeshes = ConcurrentHashMap.newKeySet();
+    private final ConcurrentLinkedQueue<MeshResult> completedMeshes = new ConcurrentLinkedQueue<>();
+
+    // These collections are accessed only from the GL thread.
+    private final Set<Long> dirtyMeshes = new HashSet<>();
+    private final Map<Long, Long> meshRevisions = new HashMap<>();
+    private boolean shutDown;
+
+    private static final class MeshResult {
+        final int cx, cz;
+        final long revision;
+        final MeshData solid, water;
+
+        MeshResult(int cx, int cz, long revision, MeshData solid, MeshData water) {
+            this.cx = cx;
+            this.cz = cz;
+            this.revision = revision;
+            this.solid = solid;
+            this.water = water;
+        }
+    }
 
     public ChunkRenderer(World world) {
         this.world = world;
@@ -53,71 +74,56 @@ public final class ChunkRenderer {
     /** Hides one block from the mesh (it is drawn separately). Pass null to show it again. */
     public void setHidden(int[] pos) {
         int[] old = hidden;
-        hidden = pos;
+        hidden = pos == null ? null : pos.clone();
         if (old != null) rebuildFor(old[0], old[2]);
         if (pos != null) rebuildFor(pos[0], pos[2]);
     }
 
-    /** Rebuilds the chunk holding block column (x, z), plus any neighbor it touches. */
+    /** Marks the affected chunk and any horizontal neighbor sharing its border as dirty. */
     public void rebuildFor(int x, int z) {
         int cx = World.chunkCoord(x);
         int cz = World.chunkCoord(z);
         int lx = Math.floorMod(x, World.CHUNK_SIZE);
         int lz = Math.floorMod(z, World.CHUNK_SIZE);
-
-        rebuild(cx, cz);
-        if (lx == 0) rebuild(cx - 1, cz);
-        if (lx == World.CHUNK_SIZE - 1) rebuild(cx + 1, cz);
-        if (lz == 0) rebuild(cx, cz - 1);
-        if (lz == World.CHUNK_SIZE - 1) rebuild(cx, cz + 1);
+        markDirty(cx, cz);
+        if (lx == 0) markDirty(cx - 1, cz);
+        if (lx == World.CHUNK_SIZE - 1) markDirty(cx + 1, cz);
+        if (lz == 0) markDirty(cx, cz - 1);
+        if (lz == World.CHUNK_SIZE - 1) markDirty(cx, cz + 1);
     }
 
-    private void rebuild(int cx, int cz) {
+    private void markDirty(int cx, int cz) {
         long key = World.chunkKey(cx, cz);
-        ChunkMesh old = meshes.get(key);
-        if (old == null) return;
-        old.delete();
-        meshes.put(key, new ChunkMesh(ChunkMesher.build(world, cx, cz, hidden), cx, cz));
-        putWater(key, cx, cz);
+        meshRevisions.put(key, meshRevisions.getOrDefault(key, 0L) + 1L);
+        dirtyMeshes.add(key);
     }
 
     public void update(int playerCx, int playerCz) {
+        if (shutDown) return;
+
         publishGenerated(playerCx, playerCz);
         requestNearbyChunks(playerCx, playerCz);
-
-        int built = 0;
-        for (int ring = 0; ring <= RENDER_RADIUS && built < BUILDS_PER_FRAME; ring++) {
-            for (int dz = -ring; dz <= ring && built < BUILDS_PER_FRAME; dz++) {
-                for (int dx = -ring; dx <= ring && built < BUILDS_PER_FRAME; dx++) {
-                    if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) continue;
-                    int cx = playerCx + dx;
-                    int cz = playerCz + dz;
-                    long key = World.chunkKey(cx, cz);
-                    if (meshes.containsKey(key) || !hasMeshingNeighborhood(cx, cz)) continue;
-
-                    MeshData data = ChunkMesher.build(world, cx, cz, hidden);
-                    meshes.put(key, new ChunkMesh(data, cx, cz));
-                    putWater(key, cx, cz);
-                    built++;
-                }
-            }
-        }
+        publishCompletedMeshes(playerCx, playerCz);
+        requestNearbyMeshes(playerCx, playerCz);
 
         Iterator<ChunkMesh> it = meshes.values().iterator();
         while (it.hasNext()) {
-            ChunkMesh m = it.next();
-            if (Math.abs(m.cx - playerCx) > RENDER_RADIUS + UNLOAD_MARGIN
-                    || Math.abs(m.cz - playerCz) > RENDER_RADIUS + UNLOAD_MARGIN) {
-                m.delete();
+            ChunkMesh mesh = it.next();
+            if (Math.abs((long) mesh.cx - playerCx) > RENDER_RADIUS + UNLOAD_MARGIN
+                    || Math.abs((long) mesh.cz - playerCz) > RENDER_RADIUS + UNLOAD_MARGIN) {
+                mesh.delete();
                 it.remove();
-                removeWater(m.cx, m.cz);
+                removeWater(mesh.cx, mesh.cz);
+                long key = World.chunkKey(mesh.cx, mesh.cz);
+                dirtyMeshes.remove(key);
+                meshRevisions.remove(key);
             }
         }
 
         world.unloadOutside(playerCx, playerCz, RENDER_RADIUS + UNLOAD_MARGIN + 1);
     }
 
-    /** Requests terrain generation in distance order, including a one-chunk border for meshing. */
+    /** Requests terrain generation in distance order, including the border needed by meshing. */
     private void requestNearbyChunks(int playerCx, int playerCz) {
         for (int ring = 0; ring <= RENDER_RADIUS + 1; ring++) {
             for (int dz = -ring; dz <= ring; dz++) {
@@ -134,10 +140,12 @@ public final class ChunkRenderer {
         long key = World.chunkKey(cx, cz);
         if (!pendingGeneration.add(key)) return;
         try {
-            generationPool.execute(() -> {
+            workers.execute(() -> {
                 try {
                     generatedChunks.add(world.generateChunkData(cx, cz));
                 } catch (RuntimeException error) {
+                    android.util.Log.e("SolraCraft", "Chunk generation failed: " + cx + "," + cz, error);
+                } finally {
                     pendingGeneration.remove(key);
                 }
             });
@@ -146,9 +154,9 @@ public final class ChunkRenderer {
         }
     }
 
-    /** Installs completed chunks on the render thread and discards work that fell far behind. */
+    /** Publishes generated block data only on the GL/world thread. */
     private void publishGenerated(int playerCx, int playerCz) {
-        com.noxel3d.world.Chunk chunk;
+        Chunk chunk;
         int keepRadius = RENDER_RADIUS + UNLOAD_MARGIN + 1;
         while ((chunk = generatedChunks.poll()) != null) {
             long dx = Math.abs((long) chunk.cx - playerCx);
@@ -156,11 +164,97 @@ public final class ChunkRenderer {
             if (dx <= keepRadius && dz <= keepRadius) {
                 world.installGeneratedChunk(chunk);
             }
-            pendingGeneration.remove(World.chunkKey(chunk.cx, chunk.cz));
         }
     }
 
-    /** Mesh builders read the center and all eight neighboring chunk columns. */
+    /** Captures immutable input on the GL thread, then builds solid and water meshes on workers. */
+    private void requestNearbyMeshes(int playerCx, int playerCz) {
+        int requested = 0;
+        for (int ring = 0; ring <= RENDER_RADIUS && requested < MESH_REQUESTS_PER_FRAME; ring++) {
+            for (int dz = -ring; dz <= ring && requested < MESH_REQUESTS_PER_FRAME; dz++) {
+                for (int dx = -ring; dx <= ring && requested < MESH_REQUESTS_PER_FRAME; dx++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) continue;
+                    int cx = playerCx + dx, cz = playerCz + dz;
+                    long key = World.chunkKey(cx, cz);
+                    if (!world.hasChunk(cx, cz) || !hasMeshingNeighborhood(cx, cz)) continue;
+                    if (meshes.containsKey(key) && !dirtyMeshes.contains(key)) continue;
+                    if (requestMesh(cx, cz)) requested++;
+                }
+            }
+        }
+    }
+
+    private boolean requestMesh(int cx, int cz) {
+        long key = World.chunkKey(cx, cz);
+        if (!pendingMeshes.add(key)) return false;
+
+        final long revision = meshRevisions.getOrDefault(key, 0L);
+        final int[] hiddenSnapshot = hidden == null ? null : hidden.clone();
+        final ChunkMesher.Snapshot snapshot;
+        try {
+            // This is the only world read performed for this mesh job.
+            snapshot = ChunkMesher.snapshot(world, cx, cz);
+        } catch (RuntimeException error) {
+            pendingMeshes.remove(key);
+            dirtyMeshes.add(key);
+            android.util.Log.e("SolraCraft", "Chunk snapshot failed: " + cx + "," + cz, error);
+            return false;
+        }
+
+        try {
+            workers.execute(() -> {
+                try {
+                    MeshData solid = ChunkMesher.build(snapshot, cx, cz, hiddenSnapshot);
+                    MeshData water = ChunkMesher.buildWater(snapshot, cx, cz);
+                    completedMeshes.add(new MeshResult(cx, cz, revision, solid, water));
+                } catch (RuntimeException error) {
+                    android.util.Log.e("SolraCraft", "Chunk meshing failed: " + cx + "," + cz, error);
+                    dirtyMeshes.add(key);
+                } finally {
+                    pendingMeshes.remove(key);
+                }
+            });
+            dirtyMeshes.remove(key);
+            return true;
+        } catch (java.util.concurrent.RejectedExecutionException full) {
+            pendingMeshes.remove(key);
+            dirtyMeshes.add(key);
+            return false;
+        }
+    }
+
+    /** Uploads at most a few finished meshes per frame; this is the only GPU upload path. */
+    private void publishCompletedMeshes(int playerCx, int playerCz) {
+        int uploaded = 0;
+        MeshResult result;
+        int keepRadius = RENDER_RADIUS + UNLOAD_MARGIN;
+        while (uploaded < BUILDS_PER_FRAME && (result = completedMeshes.poll()) != null) {
+            long key = World.chunkKey(result.cx, result.cz);
+            long dx = Math.abs((long) result.cx - playerCx);
+            long dz = Math.abs((long) result.cz - playerCz);
+            long currentRevision = meshRevisions.getOrDefault(key, 0L);
+
+            if (result.revision != currentRevision) {
+                dirtyMeshes.add(key);
+                continue;
+            }
+            if (dx > keepRadius || dz > keepRadius || !hasMeshingNeighborhood(result.cx, result.cz)) {
+                dirtyMeshes.remove(key);
+                continue;
+            }
+
+            ChunkMesh newSolid = new ChunkMesh(result.solid, result.cx, result.cz);
+            WaterMesh newWater = new WaterMesh(result.water, result.cx, result.cz);
+            ChunkMesh oldSolid = meshes.put(key, newSolid);
+            WaterMesh oldWater = waters.put(key, newWater);
+            if (oldSolid != null) oldSolid.delete();
+            if (oldWater != null) oldWater.delete();
+            dirtyMeshes.remove(key);
+            uploaded++;
+        }
+    }
+
+    /** Mesh builders need the center and all eight neighboring chunk columns. */
     private boolean hasMeshingNeighborhood(int cx, int cz) {
         for (int dz = -1; dz <= 1; dz++) {
             for (int dx = -1; dx <= 1; dx++) {
@@ -170,68 +264,68 @@ public final class ChunkRenderer {
         return true;
     }
 
-    /**
-     * Draws the chunks around the player. Chunks well behind the camera are skipped.
-     * (camX, camZ) is the eye position, (fwdX, fwdZ) the horizontal look direction.
-     */
     public void draw(float camX, float camZ, float fwdX, float fwdZ) {
-        for (ChunkMesh m : meshes.values()) {
-            float dx = m.cx * World.CHUNK_SIZE + World.CHUNK_SIZE * 0.5f - camX;
-            float dz = m.cz * World.CHUNK_SIZE + World.CHUNK_SIZE * 0.5f - camZ;
+        for (ChunkMesh mesh : meshes.values()) {
+            float dx = mesh.cx * World.CHUNK_SIZE + World.CHUNK_SIZE * 0.5f - camX;
+            float dz = mesh.cz * World.CHUNK_SIZE + World.CHUNK_SIZE * 0.5f - camZ;
             float d2 = dx * dx + dz * dz;
             if (d2 > NEAR_ALWAYS * NEAR_ALWAYS) {
                 float dot = (dx * fwdX + dz * fwdZ) / (float) Math.sqrt(d2);
                 if (dot < BEHIND_LIMIT) continue;
             }
-            m.draw();
+            mesh.draw();
         }
-    }
-
-    private void putWater(long key, int cx, int cz) {
-        WaterMesh old = waters.put(key, new WaterMesh(ChunkMesher.buildWater(world, cx, cz), cx, cz));
-        if (old != null) old.delete();
     }
 
     private void removeWater(int cx, int cz) {
-        WaterMesh w = waters.remove(World.chunkKey(cx, cz));
-        if (w != null) w.delete();
+        WaterMesh water = waters.remove(World.chunkKey(cx, cz));
+        if (water != null) water.delete();
     }
 
-    /** Draws the water surfaces. Call after the solid chunks, with blending on and depth writes off. */
     public void drawWater(float camX, float camZ, float fwdX, float fwdZ) {
-        for (WaterMesh w : waters.values()) {
-            float dx = w.cx * World.CHUNK_SIZE + World.CHUNK_SIZE * 0.5f - camX;
-            float dz = w.cz * World.CHUNK_SIZE + World.CHUNK_SIZE * 0.5f - camZ;
+        for (WaterMesh water : waters.values()) {
+            float dx = water.cx * World.CHUNK_SIZE + World.CHUNK_SIZE * 0.5f - camX;
+            float dz = water.cz * World.CHUNK_SIZE + World.CHUNK_SIZE * 0.5f - camZ;
             float d2 = dx * dx + dz * dz;
             if (d2 > NEAR_ALWAYS * NEAR_ALWAYS) {
                 float dot = (dx * fwdX + dz * fwdZ) / (float) Math.sqrt(d2);
                 if (dot < BEHIND_LIMIT) continue;
             }
-            w.draw();
+            water.draw();
         }
     }
 
-    /** Coordinates {cx, cz} of every chunk that has a mesh. */
     public List<int[]> loadedCoords() {
         List<int[]> out = new ArrayList<>(meshes.size());
-        for (ChunkMesh m : meshes.values()) out.add(new int[]{m.cx, m.cz});
+        for (ChunkMesh mesh : meshes.values()) out.add(new int[]{mesh.cx, mesh.cz});
         return out;
     }
 
-    /** Number of block meshes on the GPU right now (for the debug view). */
     public int loadedChunks() {
         return meshes.size();
     }
 
-    public void release() {
-        generationPool.shutdownNow();
-        generatedChunks.clear();
-        pendingGeneration.clear();
-        for (ChunkMesh m : meshes.values()) {
-            m.delete();
-        }
+    /** Called when EGL replaces the context: old GPU handles are invalid, workers remain alive. */
+    public void onContextLost() {
         meshes.clear();
-        for (WaterMesh w : waters.values()) w.delete();
         waters.clear();
+    }
+
+    /** Stops background work when the owning Activity is destroyed. */
+    public void shutdown() {
+        if (shutDown) return;
+        shutDown = true;
+        workers.shutdownNow();
+        generatedChunks.clear();
+        completedMeshes.clear();
+        pendingGeneration.clear();
+        pendingMeshes.clear();
+        dirtyMeshes.clear();
+        meshRevisions.clear();
+    }
+
+    /** Backward-compatible final release. Do not use for EGL context recreation. */
+    public void release() {
+        shutdown();
     }
 }
