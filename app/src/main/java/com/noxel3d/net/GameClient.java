@@ -37,7 +37,8 @@ public final class GameClient {
         socket = new Socket();
         socket.setTcpNoDelay(true);
         socket.connect(new InetSocketAddress(host, port), 5000);
-        socket.setSoTimeout(10000);
+        // Large but bounded worlds may need longer than the handshake timeout to arrive.
+        socket.setSoTimeout(60_000);
         in = new DataInputStream(new BufferedInputStream(socket.getInputStream()));
         out = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
 
@@ -54,16 +55,45 @@ public final class GameClient {
         modeKey = in.readUTF();
         seed = in.readLong();
         int count = in.readInt();
-        if (count < 0 || count > Protocol.MAX_SYNC_EDITS) {
+        int batchCount = in.readInt();
+        if (count < 0 || count > Protocol.MAX_SYNC_EDITS
+                || batchCount < 0
+                || batchCount != (count + Protocol.MAX_SYNC_BATCH_EDITS - 1)
+                        / Protocol.MAX_SYNC_BATCH_EDITS) {
             close();
-            throw new IOException("invalid initial world snapshot size");
+            throw new IOException("invalid initial world snapshot header");
         }
-        for (int i = 0; i < count; i++) {
-            int x = in.readInt();
-            int y = in.readInt();
-            int z = in.readInt();
-            byte t = in.readByte();
-            edits.put(World.encodeKey(x, y, z), t);
+        int received = 0;
+        for (int batch = 0; batch < batchCount; batch++) {
+            if (in.readByte() != Protocol.S_WORLD_BATCH) {
+                close();
+                throw new IOException("missing world snapshot batch");
+            }
+            int batchIndex = in.readInt();
+            int entries = in.readInt();
+            int expected = Math.min(Protocol.MAX_SYNC_BATCH_EDITS, count - received);
+            if (batchIndex != batch || entries != expected || entries <= 0) {
+                close();
+                throw new IOException("invalid world snapshot batch");
+            }
+            for (int i = 0; i < entries; i++) {
+                int x = in.readInt();
+                int y = in.readInt();
+                int z = in.readInt();
+                byte t = in.readByte();
+                if (x < -(1 << 20) || x >= (1 << 20)
+                        || z < -(1 << 20) || z >= (1 << 20)
+                        || y < -64 || y > 47) {
+                    close();
+                    throw new IOException("invalid block coordinate in world snapshot");
+                }
+                edits.put(World.encodeKey(x, y, z), t);
+            }
+            received += entries;
+        }
+        if (received != count) {
+            close();
+            throw new IOException("incomplete initial world snapshot");
         }
 
         session.setClient(this);
