@@ -11,6 +11,9 @@ import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -23,6 +26,8 @@ public final class GameServer {
     private static final int HOST_ID = 0;
     /** Hard cap: each accepted peer owns a dedicated socket thread. */
     private static final int MAX_CONNECTIONS = 8;
+    /** Bounded edits queued while a joining peer receives its initial snapshot. */
+    private static final int MAX_PENDING_SYNC_BLOCKS = 8_192;
 
     private final MultiplayerSession session;
     private final World world;
@@ -31,6 +36,8 @@ public final class GameServer {
     private final long seed;
     private final String hostName;
     private final Map<Integer, ClientConn> clients = new ConcurrentHashMap<>();
+    /** Includes both fully connected peers and peers currently receiving a snapshot. */
+    private final Set<ClientConn> allClients = ConcurrentHashMap.newKeySet();
     private final AtomicInteger nextId = new AtomicInteger(1);
     private final AtomicInteger activeConnections = new AtomicInteger();
     private volatile boolean running;
@@ -122,13 +129,7 @@ public final class GameServer {
     }
 
     public void broadcastBlock(int x, int y, int z, byte type) {
-        broadcast(o -> {
-            o.writeByte(Protocol.S_BLOCK);
-            o.writeInt(x);
-            o.writeInt(y);
-            o.writeInt(z);
-            o.writeByte(type);
-        }, -1);
+        for (ClientConn c : allClients) c.sendBlock(x, y, z, type);
     }
 
     private void broadcast(Protocol.Writer w, int exceptId) {
@@ -178,8 +179,64 @@ public final class GameServer {
 
     private final class ClientConn implements Runnable {
         private final Socket socket;
+        private final Object syncLock = new Object();
+        private final List<BlockUpdate> pendingBlocks = new ArrayList<>();
+        private boolean syncing = true;
+        private boolean syncOverflow;
         private int id;
         private DataOutputStream out;
+
+        private final class BlockUpdate {
+            final int x, y, z;
+            final byte type;
+
+            BlockUpdate(int x, int y, int z, byte type) {
+                this.x = x;
+                this.y = y;
+                this.z = z;
+                this.type = type;
+            }
+        }
+
+        /** Queues live edits until the snapshot is complete, preserving their order. */
+        void sendBlock(int x, int y, int z, byte type) {
+            synchronized (syncLock) {
+                if (syncing) {
+                    if (pendingBlocks.size() >= MAX_PENDING_SYNC_BLOCKS) {
+                        syncOverflow = true;
+                        close();
+                    } else {
+                        pendingBlocks.add(new BlockUpdate(x, y, z, type));
+                    }
+                    return;
+                }
+                sendBlockNow(x, y, z, type);
+            }
+        }
+
+        private void sendBlockNow(int x, int y, int z, byte type) {
+            send(o -> {
+                o.writeByte(Protocol.S_BLOCK);
+                o.writeInt(x);
+                o.writeInt(y);
+                o.writeInt(z);
+                o.writeByte(type);
+            });
+        }
+
+        /** Flushes edits made during transfer before live updates are sent directly. */
+        boolean finishSync() {
+            synchronized (syncLock) {
+                if (syncOverflow || socket.isClosed()) return false;
+                for (BlockUpdate update : pendingBlocks) {
+                    sendBlockNow(update.x, update.y, update.z, update.type);
+                    if (socket.isClosed()) return false;
+                }
+                pendingBlocks.clear();
+                syncing = false;
+                return true;
+            }
+        }
 
         ClientConn(Socket socket) {
             this.socket = socket;
@@ -216,6 +273,9 @@ public final class GameServer {
                 if (in.readInt() != Protocol.VERSION) return;
                 socket.setSoTimeout(0);
                 if (name.length() > 24) name = name.substring(0, 24);
+                // Start buffering live block changes before taking the snapshot so
+                // edits made during a large transfer cannot be lost.
+                allClients.add(this);
 
                 if (world.editCount() > Protocol.MAX_SYNC_EDITS) {
                     // Avoid allocating a large copy just to reject an oversized world.
@@ -228,6 +288,7 @@ public final class GameServer {
                 }
                 id = nextId.getAndIncrement();
                 sendWelcome(this, initialEdits);
+                if (!finishSync()) return;
 
                 for (ClientConn other : clients.values()) {
                     final int oid = other.id;
@@ -287,6 +348,7 @@ public final class GameServer {
                 // player disconnected
             } finally {
                 activeConnections.decrementAndGet();
+                allClients.remove(this);
                 if (id != 0) {
                     clients.remove(id);
                     final int leaving = id;
