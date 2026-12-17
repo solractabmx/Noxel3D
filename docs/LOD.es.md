@@ -61,9 +61,10 @@ Los bloques cúbicos personalizados de mods se consideran contenido especial por
 - `buildSurfaceLod()` genera una superficie CPU para `step=2` y `step=4` solo después de pasar el clasificador seguro.
 - Se conserva una banda perimetral de celdas a resolución completa; la zona interior usa celdas gruesas alineadas con esa banda.
 - Se corrige el muestreo del vértice exterior: la coordenada 16 usa la última columna interior del chunk, no la columna del vecino.
-- Se generan paredes verticales en los cuatro bordes cuando el chunk actual es más alto que el vecino inmediato.
-- La primera versión solo acepta perfiles de borde planos y columnas vecinas naturales, continuas y sin bloques especiales. Si el perfil cambia de altura dentro del borde, el vecino falta o hay contenido no compatible, el builder rechaza el LOD.
-- Las transiciones para perfiles variables, esquinas entre tres o cuatro chunks y compatibilidad entre LOD1/LOD2 todavía requieren trabajo. El renderer no consume estas mallas: LOD0 sigue activo.
+- Se generan paredes por segmento de un bloque en los cuatro bordes; cada segmento admite alturas distintas en sus dos extremos.
+- Si los perfiles propios y vecinos se cruzan dentro de un segmento, la pared se divide en un triángulo en el punto exacto de intersección y solo se emite el lado donde este chunk es más alto.
+- Las cuatro esquinas validan las dos columnas laterales y la columna diagonal. Si no coinciden en altura, se rechaza el LOD para evitar un cierre ambiguo.
+- Las columnas vecinas deben ser naturales, continuas y sin bloques especiales. El renderer todavía no consume estas mallas: LOD0 sigue activo.
 
 ### Etapa 4 — Objetos y selección adaptativa
 
@@ -78,6 +79,7 @@ Los bloques cúbicos personalizados de mods se consideran contenido especial por
 - No se pierden bloques ni aparecen huecos en cuevas, construcciones, árboles, vegetación, agua o contenido de mods.
 - No aparecen grietas en los límites entre niveles, incluidos bordes planos, perfiles variables y esquinas.
 - Las columnas vecinas ausentes o con contenido no natural provocan fallback a LOD0; la coordinación explícita con el estado de modificación de vecinos queda pendiente de integración.
+- Los perfiles variables se subdividen por segmento; los cruces se triangulan y las esquinas que no comparten altura provocan fallback a LOD0.
 - Las ediciones siguen visibles después de reconstruir una malla.
 - Los resultados asíncronos obsoletos no sustituyen mallas nuevas.
 - Se documentan mediciones comparables de vértices, bytes y tiempo de construcción.
