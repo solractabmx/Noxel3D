@@ -112,4 +112,10 @@
     <string name="died">You died. You respawn at the origin, and your items are gone.</string>
     <string name="terrain_flat_type">Terrain</string>
     <string name="flat_type">Flat</string>
+    <string name="mods">MODS</string>
+    <string name="resume">Resume</string>
+    <string name="mod_count">%1$d mod blocks and items in use</string>
+    <string name="facing">Facing</string>
+    <string name="survival">SURVIVAL</string>
+    <string name="lan_label">LAN</string>
 </resources>
