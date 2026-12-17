@@ -74,6 +74,15 @@ public final class GameSettings {
         return value == 0 ? 0 : Math.max(2, Math.min(4, value)); }
     public void setRenderDistance(int chunks) { prefs.edit().putInt("render_distance", chunks == 0 ? 0 : Math.max(2, Math.min(4, chunks))).apply(); }
 
+    /** Detailed performance overlay is opt-in and remembered across worlds. */
+    public boolean showPerformanceMonitor() {
+        return prefs.getBoolean("performance_monitor", false);
+    }
+
+    public void setShowPerformanceMonitor(boolean show) {
+        prefs.edit().putBoolean("performance_monitor", show).apply();
+    }
+
     public boolean haptics() {
         return prefs.getBoolean("haptics", true);
     }
