@@ -140,6 +140,8 @@ public class NoxelRenderer implements GLSurfaceView.Renderer {
         if (BlockType.isFluid(world.get(fx, fy + 1, fz))) journey.event("swim", "-");
     }
     private int uLighting;
+    private int uFogRange, wFogRange;
+    private final int renderDistance;
     private boolean lighting = true;
 
     /** Lighting on or off. Takes effect on the next frame. */
@@ -400,8 +402,9 @@ public class NoxelRenderer implements GLSurfaceView.Renderer {
     public NoxelRenderer(Camera camera, DpadController dpad, ActionController actions,
                          Consumer<String> status, IntConsumer fps, boolean walkMode,
                          World world, MultiplayerSession session, InventoryModel inventory,
-                         TimeMode timeMode) {
+                         TimeMode timeMode, int renderDistance) {
         this.inventory = inventory;
+        this.renderDistance = Math.max(2, Math.min(4, renderDistance));
         this.timeMode = timeMode;
         this.camera = camera;
         this.dpad = dpad;
@@ -410,7 +413,7 @@ public class NoxelRenderer implements GLSurfaceView.Renderer {
         this.fps = fps;
         this.world = world;
         this.session = session;
-        this.chunks = new ChunkRenderer(world);
+        this.chunks = new ChunkRenderer(world, this.renderDistance);
 
         int spawnY = world.surfaceHeight(8, 8);
         this.walk = walkMode ? new WalkPhysics(8f, spawnY + 1f, 8f) : null;
@@ -472,6 +475,7 @@ public class NoxelRenderer implements GLSurfaceView.Renderer {
         uTint = program.uniform("uTint");
         uSky = program.uniform("uSky");
         uLighting = program.uniform("uLighting");
+        uFogRange = program.uniform("uFogRange");
         waterProgram = createWaterProgram();
         if (waterProgram != null) {
             wMvp = waterProgram.uniform("uMvp");
@@ -485,6 +489,7 @@ public class NoxelRenderer implements GLSurfaceView.Renderer {
             wSpecular = waterProgram.uniform("uSpecular");
             wLight = waterProgram.uniform("uLight");
             wWaterTint = waterProgram.uniform("uWaterTint");
+            wFogRange = waterProgram.uniform("uFogRange");
         }
 
         solid = new ShaderProgram(Shaders.SOLID_VERTEX, Shaders.SOLID_FRAGMENT);
@@ -640,6 +645,9 @@ public class NoxelRenderer implements GLSurfaceView.Renderer {
         float sb = underwater ? uw[2] : skyB;
         GLES30.glUniform3f(uSky, sr, sg, sb);
         GLES30.glUniform1f(uLighting, lighting ? 1f : 0f);
+        float fogStart = renderDistance * World.CHUNK_SIZE * 0.55f;
+        float fogEnd = renderDistance * World.CHUNK_SIZE * 0.95f;
+        GLES30.glUniform2f(uFogRange, fogStart, fogEnd);
         atlas.bind();
         chunks.draw(camera.getX(), camera.getZ(), look[0], look[2]);
         if (waterProgram != null) {
@@ -823,6 +831,9 @@ public class NoxelRenderer implements GLSurfaceView.Renderer {
         waterProgram.use();
         GLES30.glUniformMatrix4fv(wMvp, 1, false, mvp, 0);
         GLES30.glUniform3f(wSky, sr, sg, sb);
+        float fogStart = renderDistance * World.CHUNK_SIZE * 0.55f;
+        float fogEnd = renderDistance * World.CHUNK_SIZE * 0.95f;
+        GLES30.glUniform2f(wFogRange, fogStart, fogEnd);
         GLES30.glUniform1f(wTime, waterTime);
         GLES30.glUniform1f(wWaveHeight, WaterSettings.waveHeight());
         GLES30.glUniform1f(wWaveLength, WaterSettings.waveLength());
