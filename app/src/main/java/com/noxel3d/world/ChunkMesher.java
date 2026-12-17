@@ -330,37 +330,6 @@ public final class ChunkMesher {
         return (py * D + pz) * W + px;
     }
 
-    private static void emitFace(FloatBuffer fb, int x, int y, int z, int f, byte block) {
-        int[] n = NORMALS[f];
-        float tileU = BlockType.tileFor(block, f) * (1f / BlockType.ATLAS_TILES);
-
-        for (int idx : QUAD_ORDER) {
-            float[] c = CORNERS[f][idx];
-
-            float u, v;
-            if (n[1] != 0) {
-                u = c[0];
-                v = c[2];
-            } else if (n[0] != 0) {
-                u = c[2];
-                v = 1f - c[1];
-            } else {
-                u = 1f - c[0];
-                v = 1f - c[1];
-            }
-
-            fb.put(x + c[0]);
-            fb.put(y + c[1]);
-            fb.put(z + c[2]);
-            fb.put(n[0]);
-            fb.put(n[1]);
-            fb.put(n[2]);
-            fb.put(u);
-            fb.put(v);
-            fb.put(tileU);
-        }
-    }
-
     /** Two crossed quads per bush, so it reads as a plant from any side. */
     private static void emitBush(FloatBuffer fb, int x, int y, int z) {
         float tileU = BlockType.TILE_BUSH * (1f / BlockType.ATLAS_TILES);
