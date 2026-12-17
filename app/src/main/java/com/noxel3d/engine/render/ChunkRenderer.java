@@ -20,8 +20,9 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Streams terrain and builds CPU meshes asynchronously. All World access and all
- * OpenGL resource creation/deletion remain on the GL thread.
+ * Streams terrain and builds CPU meshes asynchronously. World mutations and OpenGL
+ * resource creation/deletion remain on the GL thread; workers only capture synchronized
+ * immutable snapshots and build CPU-side mesh data.
  */
 public final class ChunkRenderer {
 
@@ -204,7 +205,7 @@ public final class ChunkRenderer {
         }
     }
 
-    /** Captures immutable input on the GL thread, then builds solid and water meshes on workers. */
+    /** Schedules asynchronous mesh work; workers capture synchronized immutable world snapshots. */
     private void requestNearbyMeshes(int playerCx, int playerCz) {
         int requested = 0;
         for (int ring = 0; ring <= renderRadius && requested < MESH_REQUESTS_PER_FRAME; ring++) {
