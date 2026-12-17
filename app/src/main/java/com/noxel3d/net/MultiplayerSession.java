@@ -4,7 +4,7 @@ import com.noxel3d.world.BlockType;
 import com.noxel3d.world.World;
 
 import java.util.Map;
-import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ArrayBlockingQueue;
 
 /**
  * Connects the network threads to the GL thread. Network code posts work with
@@ -20,7 +20,10 @@ public final class MultiplayerSession {
         boolean applyBreak(int x, int y, int z);
     }
 
-    private final ConcurrentLinkedQueue<Runnable> queue = new ConcurrentLinkedQueue<>();
+    private static final int MAX_PENDING_MESSAGES = 4096;
+    private static final int MAX_MESSAGES_PER_FRAME = 256;
+    private final ArrayBlockingQueue<Runnable> queue = new ArrayBlockingQueue<>(MAX_PENDING_MESSAGES);
+    private volatile boolean queueOverflowed;
     private final RemotePlayers players = new RemotePlayers();
     private GameServer server;
     private GameClient client;
@@ -28,14 +31,28 @@ public final class MultiplayerSession {
     private int localId;
 
     public void post(Runnable r) {
-        queue.add(r);
+        if (r == null || queueOverflowed) return;
+        if (!queue.offer(r)) {
+            // Dropping a world edit could desynchronize peers. Close the session on
+            // the next GL-thread drain instead of allowing unbounded memory growth.
+            queueOverflowed = true;
+        }
     }
 
     /** GL thread only. */
     public void drain() {
-        Runnable r;
-        while ((r = queue.poll()) != null) {
+        if (queueOverflowed) {
+            close();
+            return;
+        }
+        for (int i = 0; i < MAX_MESSAGES_PER_FRAME; i++) {
+            Runnable r = queue.poll();
+            if (r == null) break;
             r.run();
+            if (queueOverflowed) {
+                close();
+                return;
+            }
         }
     }
 
@@ -101,6 +118,7 @@ public final class MultiplayerSession {
     }
 
     public void close() {
+        queue.clear();
         if (server != null) server.stop();
         if (client != null) client.close();
         players.clear();
