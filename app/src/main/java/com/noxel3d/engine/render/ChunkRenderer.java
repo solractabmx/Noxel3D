@@ -7,7 +7,6 @@ import com.noxel3d.world.World;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -49,7 +48,7 @@ public final class ChunkRenderer {
     private final ConcurrentLinkedQueue<MeshResult> completedMeshes = new ConcurrentLinkedQueue<>();
 
     // These collections are accessed only from the GL thread.
-    private final Set<Long> dirtyMeshes = new HashSet<>();
+    private final Set<Long> dirtyMeshes = ConcurrentHashMap.newKeySet();
     private final Map<Long, Long> meshRevisions = new HashMap<>();
     private boolean shutDown;
 
@@ -144,9 +143,8 @@ public final class ChunkRenderer {
                 try {
                     generatedChunks.add(world.generateChunkData(cx, cz));
                 } catch (RuntimeException error) {
-                    android.util.Log.e("SolraCraft", "Chunk generation failed: " + cx + "," + cz, error);
-                } finally {
                     pendingGeneration.remove(key);
+                    android.util.Log.e("SolraCraft", "Chunk generation failed: " + cx + "," + cz, error);
                 }
             });
         } catch (java.util.concurrent.RejectedExecutionException full) {
