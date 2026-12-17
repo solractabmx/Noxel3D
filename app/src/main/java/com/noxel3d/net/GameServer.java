@@ -199,8 +199,14 @@ public final class GameServer {
                 socket.setSoTimeout(0);
                 if (name.length() > 24) name = name.substring(0, 24);
 
+                Map<Long, Byte> initialEdits = world.editsSnapshot();
+                if (initialEdits.size() > Protocol.MAX_SYNC_EDITS) {
+                    // The current protocol sends the initial snapshot as one bounded message.
+                    // Refuse oversized worlds rather than exhausting the joining device's memory.
+                    return;
+                }
                 id = nextId.getAndIncrement();
-                sendWelcome(this, world.editsSnapshot());
+                sendWelcome(this, initialEdits);
 
                 for (ClientConn other : clients.values()) {
                     final int oid = other.id;
@@ -231,6 +237,7 @@ public final class GameServer {
                         final float z = in.readFloat();
                         final float yaw = in.readFloat();
                         final float pitch = in.readFloat();
+                        if (!Protocol.validPose(x, y, z, yaw, pitch)) return;
                         broadcast(o -> {
                             o.writeByte(Protocol.S_PLAYER_POS);
                             o.writeInt(myId);
