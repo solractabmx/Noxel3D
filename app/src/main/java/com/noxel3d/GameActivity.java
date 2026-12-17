@@ -1266,6 +1266,7 @@ public class GameActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (renderer != null) renderer.shutdown();
         returnCraftItems();
         saveProgress();
         if (session != null) session.close();
