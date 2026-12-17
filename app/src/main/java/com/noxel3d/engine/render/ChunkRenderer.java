@@ -9,6 +9,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Keeps meshes for chunks around the player. Builds the nearest missing chunks
@@ -28,6 +34,17 @@ public final class ChunkRenderer {
     private final Map<Long, ChunkMesh> meshes = new HashMap<>();
     private final java.util.Map<Long, WaterMesh> waters = new java.util.HashMap<>();
     private int[] hidden;
+
+    /** Worker threads only generate CPU-side block data; all World publication and GL work stays here. */
+    private final ThreadPoolExecutor generationPool = new ThreadPoolExecutor(
+            2, 2, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(64), runnable -> {
+                Thread thread = new Thread(runnable, "SolraCraft-ChunkGen");
+                thread.setPriority(Thread.NORM_PRIORITY - 1);
+                return thread;
+            }, new ThreadPoolExecutor.AbortPolicy());
+    private final Set<Long> pendingGeneration = ConcurrentHashMap.newKeySet();
+    private final ConcurrentLinkedQueue<com.noxel3d.world.Chunk> generatedChunks =
+            new ConcurrentLinkedQueue<>();
 
     public ChunkRenderer(World world) {
         this.world = world;
@@ -65,6 +82,9 @@ public final class ChunkRenderer {
     }
 
     public void update(int playerCx, int playerCz) {
+        publishGenerated(playerCx, playerCz);
+        requestNearbyChunks(playerCx, playerCz);
+
         int built = 0;
         for (int ring = 0; ring <= RENDER_RADIUS && built < BUILDS_PER_FRAME; ring++) {
             for (int dz = -ring; dz <= ring && built < BUILDS_PER_FRAME; dz++) {
@@ -73,7 +93,7 @@ public final class ChunkRenderer {
                     int cx = playerCx + dx;
                     int cz = playerCz + dz;
                     long key = World.chunkKey(cx, cz);
-                    if (meshes.containsKey(key)) continue;
+                    if (meshes.containsKey(key) || !hasMeshingNeighborhood(cx, cz)) continue;
 
                     MeshData data = ChunkMesher.build(world, cx, cz, hidden);
                     meshes.put(key, new ChunkMesh(data, cx, cz));
@@ -95,6 +115,59 @@ public final class ChunkRenderer {
         }
 
         world.unloadOutside(playerCx, playerCz, RENDER_RADIUS + UNLOAD_MARGIN + 1);
+    }
+
+    /** Requests terrain generation in distance order, including a one-chunk border for meshing. */
+    private void requestNearbyChunks(int playerCx, int playerCz) {
+        for (int ring = 0; ring <= RENDER_RADIUS + 1; ring++) {
+            for (int dz = -ring; dz <= ring; dz++) {
+                for (int dx = -ring; dx <= ring; dx++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) continue;
+                    requestChunk(playerCx + dx, playerCz + dz);
+                }
+            }
+        }
+    }
+
+    private void requestChunk(int cx, int cz) {
+        if (world.hasChunk(cx, cz)) return;
+        long key = World.chunkKey(cx, cz);
+        if (!pendingGeneration.add(key)) return;
+        try {
+            generationPool.execute(() -> {
+                try {
+                    generatedChunks.add(world.generateChunkData(cx, cz));
+                } catch (RuntimeException error) {
+                    pendingGeneration.remove(key);
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException full) {
+            pendingGeneration.remove(key);
+        }
+    }
+
+    /** Installs completed chunks on the render thread and discards work that fell far behind. */
+    private void publishGenerated(int playerCx, int playerCz) {
+        com.noxel3d.world.Chunk chunk;
+        int keepRadius = RENDER_RADIUS + UNLOAD_MARGIN + 1;
+        while ((chunk = generatedChunks.poll()) != null) {
+            long dx = Math.abs((long) chunk.cx - playerCx);
+            long dz = Math.abs((long) chunk.cz - playerCz);
+            if (dx <= keepRadius && dz <= keepRadius) {
+                world.installGeneratedChunk(chunk);
+            }
+            pendingGeneration.remove(World.chunkKey(chunk.cx, chunk.cz));
+        }
+    }
+
+    /** Mesh builders read the center and all eight neighboring chunk columns. */
+    private boolean hasMeshingNeighborhood(int cx, int cz) {
+        for (int dz = -1; dz <= 1; dz++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                if (!world.hasChunk(cx + dx, cz + dz)) return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -151,6 +224,9 @@ public final class ChunkRenderer {
     }
 
     public void release() {
+        generationPool.shutdownNow();
+        generatedChunks.clear();
+        pendingGeneration.clear();
         for (ChunkMesh m : meshes.values()) {
             m.delete();
         }
