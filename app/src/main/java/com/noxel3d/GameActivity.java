@@ -372,7 +372,7 @@ public class GameActivity extends Activity {
         renderer = new NoxelRenderer(camera, dpad, actions,
                 text -> hud.post(() -> hud.setText(formatHud(debug ? worldName : null, text))),
                 fps -> fpsView.post(() -> showFps(fpsView, fps)),
-                walking, world, sess, inventory, timeMode);
+                walking, world, sess, inventory, timeMode, settings.renderDistance());
         renderer.setJourney(journey);
         renderer.setLighting(settings.lighting());
         if (loadedData != null) {
