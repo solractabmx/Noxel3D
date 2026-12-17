@@ -53,6 +53,12 @@ final class ChunkMesh {
         GLES30.glBindVertexArray(0);
     }
 
+    int vertexCount() { return vertexCount; }
+
+    long gpuBytes() {
+        return (long) vertexCount * ChunkMesher.FLOATS_PER_VERTEX * 4L;
+    }
+
     void draw() {
         if (vertexCount == 0) return;
         GLES30.glBindVertexArray(vao);
