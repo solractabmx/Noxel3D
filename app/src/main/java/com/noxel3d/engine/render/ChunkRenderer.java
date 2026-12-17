@@ -429,7 +429,7 @@ public final class ChunkRenderer {
         long samples = meshBuildSamples.get();
         double avgMs = samples == 0 ? 0d : meshBuildNanos.get() / 1_000_000d / samples;
         performanceSnapshot = String.format(java.util.Locale.US,
-                "SOLRACRAFT PERFORMANCE\nFPS: see counter  |  frame budget: 16.7 ms\nChunks: %d  (LOD0 %d / LOD1 %d / LOD2 %d)\nVertices: %,d\nMesh memory: %.2f MB (GPU buffer estimate)\nPending: chunks %d / meshes %d / results %d\nMesh build average: %.2f ms\nStale results: %d  |  LOD fallbacks: %d\nRender radius: %d chunks",
+                "SOLRACRAFT PERFORMANCE\nFPS: see counter  |  frame budget: 16.7 ms\nChunks: %d  (LOD0 %d / LOD1 %d / LOD2 %d)\nVertices: %,d  |  LOD vertex reduction: %.1f%%\nMesh memory: %.2f MB (GPU buffer estimate)\nPending: chunks %d / meshes %d / results %d\nMesh build average: %.2f ms\nStale results: %d  |  LOD fallbacks: %d\nRender radius: %d chunks",
                 meshes.size(), lod0, lod1, lod2, vertices, reduction, gpuBytes / 1048576d,
                 pendingGeneration.size(), pendingMeshes.size(), completedMeshes.size(),
                 avgMs, staleMeshResults.get(), lodFallbacks.get(), renderRadius);
