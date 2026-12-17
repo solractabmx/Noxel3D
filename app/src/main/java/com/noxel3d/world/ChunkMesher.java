@@ -85,6 +85,10 @@ public final class ChunkMesher {
         int objectQuads = countGreedyFaces(blocks, true);
         int objectVertices = Math.addExact(Math.multiplyExact(objectQuads, 6), countCrossVertices(blocks));
         int terrainVertices = Math.multiplyExact(terrainQuads, 6);
+        long totalBytes = ((long) terrainVertices + objectVertices) * FLOATS_PER_VERTEX * 4L;
+        if (totalBytes > MAX_MESH_BYTES) {
+            throw new IllegalStateException("Chunk mesh exceeds " + MAX_MESH_BYTES + " bytes");
+        }
         FloatBuffer terrain = allocateMeshBuffer((long) terrainVertices * FLOATS_PER_VERTEX);
         FloatBuffer objects = allocateMeshBuffer((long) objectVertices * FLOATS_PER_VERTEX);
         emitGreedyFaces(terrain, blocks, originX, originZ, false);
