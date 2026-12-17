@@ -18,7 +18,7 @@ public final class ChunkMesher {
 
     public static final int FLOATS_PER_VERTEX = 9;
     /** Hard ceiling for one CPU-side mesh buffer (keeps pathological chunks from exhausting direct memory). */
-    private static final int MAX_MESH_BYTES = 8 * 1024 * 1024;
+    private static final int MAX_MESH_BYTES = 4 * 1024 * 1024;
 
     public static final int[][] NORMALS = {
             {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}
