@@ -105,12 +105,11 @@ public final class ChunkMesher {
     }
 
     /**
-     * Conservative gate for a future surface-only terrain LOD.
+     * Conservative gate for the center chunk's surface-only terrain LOD.
      *
-     * This deliberately accepts only untouched chunks whose complete columns are
-     * continuous from the world floor to a simple natural surface. Any cave, ore,
-     * fluid, tree, plant, custom block, overhang, or unknown block rejects the chunk.
-     * It does not build or activate an LOD mesh.
+     * This accepts only unmodified chunks whose complete columns are continuous
+     * from the world floor to a simple natural surface. Any cave, ore, fluid, tree,
+     * plant, custom block, overhang, or unknown block rejects the chunk.
      */
     public static boolean isSafeForSurfaceLod(Snapshot snapshot, boolean modified) {
         if (snapshot == null || modified) return false;
@@ -179,10 +178,9 @@ public final class ChunkMesher {
     }
 
     /**
-     * Builds a coarse top-surface prototype for an already eligible chunk.
-     * step=2 is LOD1; step=4 is LOD2. The mesh is CPU-only and is NOT yet
-     * selected by ChunkRenderer: border stitching and side-wall transitions
-     * must be implemented before it can safely replace the full chunk mesh.
+     * Builds the coarse top surface for a chunk already approved by the renderer's
+     * neighborhood gate. step=2 is LOD1; step=4 is LOD2. The result is CPU-only;
+     * ChunkRenderer publishes it on the GL thread after revision checks.
      */
     public static MeshData buildSurfaceLod(Snapshot snapshot, int cx, int cz, int step, boolean modified) {
         if (snapshot == null) throw new IllegalArgumentException("Snapshot is required");
