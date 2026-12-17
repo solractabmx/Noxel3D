@@ -109,6 +109,28 @@ public final class World {
         return new HashMap<>(edits);
     }
 
+    /** Generates detached chunk data. Safe for worker threads: it does not access the loaded-chunk map. */
+    public Chunk generateChunkData(int cx, int cz) {
+        Chunk chunk = new Chunk(cx, cz);
+        WorldGenerator.generateChunk(chunk, mode, noise, seed);
+        return chunk;
+    }
+
+    /** Publishes worker-generated data. Call only from the GL/world thread. */
+    public void installGeneratedChunk(Chunk generated) {
+        if (generated == null) return;
+        long key = chunkKey(generated.cx, generated.cz);
+        if (!chunks.containsKey(key)) {
+            chunks.put(key, generated);
+            lastChunk = null;
+        }
+    }
+
+    /** True when the chunk data is already available without triggering generation. */
+    public boolean hasChunk(int cx, int cz) {
+        return chunks.containsKey(chunkKey(cx, cz));
+    }
+
     public Chunk getChunk(int cx, int cz) {
         if (lastChunk != null && cx == lastCx && cz == lastCz) return lastChunk;
         long key = chunkKey(cx, cz);
