@@ -25,6 +25,9 @@ public final class ChunkRenderer {
 
     public static final int RENDER_RADIUS = 4;
     private static final int BUILDS_PER_FRAME = 2;
+    /** Also cap stale/discarded results so they cannot monopolize a frame. */
+    private static final int MAX_MESH_RESULTS_PER_FRAME = 8;
+    private static final int GENERATED_CHUNKS_PER_FRAME = 4;
     private static final int MESH_REQUESTS_PER_FRAME = 3;
     private static final int UNLOAD_MARGIN = 2;
     private static final float NEAR_ALWAYS = 24f;
@@ -160,13 +163,16 @@ public final class ChunkRenderer {
     private void publishGenerated(int playerCx, int playerCz) {
         Chunk chunk;
         int keepRadius = RENDER_RADIUS + UNLOAD_MARGIN + 1;
-        while ((chunk = generatedChunks.poll()) != null) {
+        int published = 0;
+        while (published < GENERATED_CHUNKS_PER_FRAME
+                && (chunk = generatedChunks.poll()) != null) {
             long dx = Math.abs((long) chunk.cx - playerCx);
             long dz = Math.abs((long) chunk.cz - playerCz);
             if (dx <= keepRadius && dz <= keepRadius) {
                 world.installGeneratedChunk(chunk);
             }
             pendingGeneration.remove(World.chunkKey(chunk.cx, chunk.cz));
+            published++;
         }
     }
 
@@ -229,9 +235,12 @@ public final class ChunkRenderer {
     /** Uploads at most a few finished meshes per frame; this is the only GPU upload path. */
     private void publishCompletedMeshes(int playerCx, int playerCz) {
         int uploaded = 0;
+        int processed = 0;
         MeshResult result;
         int keepRadius = RENDER_RADIUS + UNLOAD_MARGIN;
-        while (uploaded < BUILDS_PER_FRAME && (result = completedMeshes.poll()) != null) {
+        while (uploaded < BUILDS_PER_FRAME && processed < MAX_MESH_RESULTS_PER_FRAME
+                && (result = completedMeshes.poll()) != null) {
+            processed++;
             long key = World.chunkKey(result.cx, result.cz);
             long dx = Math.abs((long) result.cx - playerCx);
             long dz = Math.abs((long) result.cz - playerCz);
