@@ -328,7 +328,6 @@ public final class ChunkRenderer {
         pendingGeneration.clear();
         pendingMeshes.clear();
         dirtyMeshes.clear();
-        meshRevisions.clear();
     }
 
     /** Backward-compatible final release. Do not use for EGL context recreation. */
