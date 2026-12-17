@@ -49,6 +49,7 @@ public class HomeActivity extends Activity {
     private View panelWorldSettings;
     private GameSettings gameSettings;
     private TextView[] lookChips, flyChips, fpsChips, hapticChips;
+    private TextView languageEs, languageEn;
     private EditText settingsName;
     private TextView settingsType, timeCycle, timeDayOnly, timeNight;
     private View currentPanel;
@@ -81,6 +82,11 @@ public class HomeActivity extends Activity {
     };
 
     @Override
+    protected void attachBaseContext(android.content.Context newBase) {
+        super.attachBaseContext(LocaleManager.wrap(newBase));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         com.noxel3d.content.Content.load(getApplicationContext());
@@ -100,6 +106,8 @@ public class HomeActivity extends Activity {
         flyChips = new TextView[]{findViewById(R.id.set_fly_slow), findViewById(R.id.set_fly_normal), findViewById(R.id.set_fly_fast)};
         fpsChips = new TextView[]{findViewById(R.id.set_fps_on), findViewById(R.id.set_fps_off)};
         hapticChips = new TextView[]{findViewById(R.id.set_haptics_on), findViewById(R.id.set_haptics_off)};
+        languageEs = findViewById(R.id.set_language_es);
+        languageEn = findViewById(R.id.set_language_en);
         bindSettingChips();
         settingsName = findViewById(R.id.settings_name);
         settingsType = findViewById(R.id.settings_type);
@@ -150,6 +158,7 @@ public class HomeActivity extends Activity {
             showPanel(panelProject);
         });
         findViewById(R.id.btn_home_multi).setOnClickListener(v -> showPanel(panelMulti));
+        findViewById(R.id.btn_home_settings).setOnClickListener(v -> showPanel(panelSettings));
 
         findViewById(R.id.btn_back_create).setOnClickListener(v -> showPanel(panelHome));
         findViewById(R.id.btn_back_project).setOnClickListener(v -> showPanel(panelHome));
@@ -213,6 +222,8 @@ public class HomeActivity extends Activity {
         fpsChips[1].setOnClickListener(x -> { gameSettings.setShowFps(false); refreshSettingChips(); });
         hapticChips[0].setOnClickListener(x -> { gameSettings.setHaptics(true); refreshSettingChips(); });
         hapticChips[1].setOnClickListener(x -> { gameSettings.setHaptics(false); refreshSettingChips(); });
+        languageEs.setOnClickListener(x -> changeLanguage("es"));
+        languageEn.setOnClickListener(x -> changeLanguage("en"));
         refreshSettingChips();
     }
 
@@ -223,6 +234,14 @@ public class HomeActivity extends Activity {
         fpsChips[1].setSelected(!gameSettings.showFps());
         hapticChips[0].setSelected(gameSettings.haptics());
         hapticChips[1].setSelected(!gameSettings.haptics());
+        languageEs.setSelected("es".equals(gameSettings.language()));
+        languageEn.setSelected("en".equals(gameSettings.language()));
+    }
+
+    private void changeLanguage(String language) {
+        if (language.equals(gameSettings.language())) return;
+        gameSettings.setLanguage(language);
+        recreate();
     }
 
     /** Shows the loaded mods and any errors, in the Settings screen. */
