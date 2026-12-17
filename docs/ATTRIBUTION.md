@@ -1,18 +1,18 @@
-# Credits and provenance
+# Créditos y procedencia
 
-## Original project
+## Proyecto original
 
-- Original project name: Noxel3D
-- Source: shared through the developer community forum
-- Original author: not identified in the imported repository
-- Original project files: retained as the starting point for this continuation
+- Nombre original: Noxel3D
+- Origen: compartido en un foro de la comunidad de desarrolladores
+- Autor original: no identificado en los archivos importados
+- Archivos originales: se conservaron como punto de partida de esta continuación
 
-## SolraCraft continuation
+## Continuación SolraCraft
 
-- Project name: SolraCraft
-- Maintainer: SolracTabMX
-- Android namespace target: `com.solractabmx.craft`
+- Nombre del proyecto: SolraCraft
+- Responsable de la continuación: SolracTabMX
+- Namespace objetivo de Android: `com.solractabmx.craft`
 
-SolracTabMX is credited for the SolraCraft continuation, rebranding, engineering changes and future original contributions. This does not transfer authorship of the original Noxel3D implementation.
+SolracTabMX recibe el crédito por la continuación SolraCraft, el cambio de identidad, las modificaciones de ingeniería y las contribuciones originales futuras. Esto no transfiere la autoría de la implementación original de Noxel3D.
 
-If the original author name or source publication is later recovered, update this file and the README with the exact attribution.
+Si posteriormente se recupera el nombre del autor original o la publicación fuente, se actualizarán este archivo y el README con la atribución exacta.
