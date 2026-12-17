@@ -16,7 +16,7 @@
         android:theme="@style/Theme.SolraCraft">
 
         <activity
-            android:name=".HomeActivity"
+            android:name="com.noxel3d.HomeActivity"
             android:exported="true"
             android:screenOrientation="sensorLandscape">
             <intent-filter>
@@ -25,7 +25,7 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".GameActivity" android:exported="false" android:screenOrientation="sensorLandscape" />
+        <activity android:name="com.noxel3d.GameActivity" android:exported="false" android:screenOrientation="sensorLandscape" />
     </application>
 
 </manifest>
