@@ -221,12 +221,13 @@ public final class ChunkMesher {
                                          boolean alongX) {
         int neighborA = findSurfaceY(snapshot, neighborAX, neighborAZ) + 1;
         int neighborB = findSurfaceY(snapshot, neighborBX, neighborBZ) + 1;
-        boolean higherA = ownA > neighborA;
-        boolean higherB = ownB > neighborB;
-        if (!higherA && !higherB) return;
-        if (!higherA || !higherB) {
-            throw new IllegalStateException("LOD boundary height changes direction; keep chunk at LOD0");
+        // The outer edge must be flat for this first stitching pass. A stepped or
+        // changing profile needs a finer transition mesh, so it safely falls back.
+        if (ownA != ownB || neighborA != neighborB) {
+            throw new IllegalStateException("LOD boundary profile is not flat; keep chunk at LOD0");
         }
+        if (ownA == neighborA) return;
+        if (ownA < neighborA) return;
 
         float ax = alongX ? planeX : planeX;
         float az = alongX ? planeZ : planeZ;
@@ -248,7 +249,7 @@ public final class ChunkMesher {
         float[] v1 = {ax, highA, az};
         float[] v2 = {bx, highB, bz};
         float[] v3 = {bx, lowB, bz};
-        if (face == 1 || face == 5) {
+        if (face == 1 || face == 4) {
             emitWallVertex(fb, v0, face, blockA, 0f, 1f);
             emitWallVertex(fb, v3, face, blockB, 1f, 1f);
             emitWallVertex(fb, v2, face, blockB, 1f, 0f);
