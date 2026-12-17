@@ -253,21 +253,29 @@ public final class ChunkMesher {
     private static void validateLodCorners(Snapshot snapshot, int originX, int originZ,
                                            int[][] heights) {
         int size = World.CHUNK_SIZE;
-        validateLodCorner(snapshot, originX, originZ, heights[0][0],
-                originX - 1, originZ, originX, originZ - 1,
+        // Northwest: west edge, north edge, and the diagonal NW column.
+        validateLodCorner(snapshot, heights[0][0],
+                originX - 1, originZ,
+                originX, originZ - 1,
                 originX - 1, originZ - 1);
-        validateLodCorner(snapshot, originX + size, originZ, heights[size][0],
-                originX + size, originZ, originX + size - 1, originZ - 1,
+        // Northeast.
+        validateLodCorner(snapshot, heights[size][0],
+                originX + size, originZ,
+                originX + size - 1, originZ - 1,
                 originX + size, originZ - 1);
-        validateLodCorner(snapshot, originX, originZ + size, heights[0][size],
-                originX - 1, originZ + size, originX, originZ + size,
+        // Southwest.
+        validateLodCorner(snapshot, heights[0][size],
+                originX - 1, originZ + size - 1,
+                originX, originZ + size,
                 originX - 1, originZ + size);
-        validateLodCorner(snapshot, originX + size, originZ + size, heights[size][size],
-                originX + size, originZ + size, originX + size, originZ + size,
+        // Southeast.
+        validateLodCorner(snapshot, heights[size][size],
+                originX + size, originZ + size - 1,
+                originX + size - 1, originZ + size,
                 originX + size, originZ + size);
     }
 
-    private static void validateLodCorner(Snapshot snapshot, int x, int z, int ownHeight,
+    private static void validateLodCorner(Snapshot snapshot, int ownHeight,
                                           int sideAX, int sideAZ, int sideBX, int sideBZ,
                                           int diagonalX, int diagonalZ) {
         int sideA = surfaceHeight(snapshot, sideAX, sideAZ);
@@ -276,8 +284,6 @@ public final class ChunkMesher {
         if (sideA != sideB || sideA != diagonal) {
             throw new IllegalStateException("LOD corner neighbors disagree; keep chunk at LOD0");
         }
-        // Keep the parameter explicit: it documents the shared corner height
-        // used by both adjoining edge strips and catches malformed samples.
         if (ownHeight < World.MIN_Y || ownHeight > World.MAX_Y + 1) {
             throw new IllegalStateException("LOD corner height is outside world bounds");
         }
