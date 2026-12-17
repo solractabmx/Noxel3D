@@ -164,7 +164,7 @@ public class GameActivity extends Activity {
     private final Runnable performanceTicker = new Runnable() {
         @Override public void run() {
             if (performanceOverlay == null || performanceOverlay.getVisibility() != View.VISIBLE) return;
-            if (renderer != null) performanceOverlay.setText(renderer.performanceText() + "\\n\\nTap to hide");
+            if (renderer != null) performanceOverlay.setText(renderer.performanceText() + ("en".equals(settings.language()) ? "\\n\\nTap to hide" : "\\n\\nToca para ocultar"));
             uiHandler.postDelayed(this, 500L);
         }
     };
@@ -384,6 +384,7 @@ public class GameActivity extends Activity {
                 fps -> fpsView.post(() -> showFps(fpsView, fps)),
                 walking, world, sess, inventory, timeMode, settings.renderDistance());
         renderer.setJourney(journey);
+        renderer.setPerformanceMonitoring(settings.showPerformanceMonitor());
         renderer.setLighting(settings.lighting());
         if (loadedData != null) {
             renderer.restoreDrops(loadedData.drops);
@@ -617,6 +618,7 @@ public class GameActivity extends Activity {
     private void setPerformanceMonitorVisible(boolean visible) {
         if (performanceOverlay == null) return;
         settings.setShowPerformanceMonitor(visible);
+        if (renderer != null) renderer.setPerformanceMonitoring(visible);
         performanceOverlay.setVisibility(visible ? View.VISIBLE : View.GONE);
         uiHandler.removeCallbacks(performanceTicker);
         if (visible) {
