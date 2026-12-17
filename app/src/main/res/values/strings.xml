@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SolraCraft</string>
+    <string name="brand_title">SolraCraft</string>
+    <string name="tagline">Un mundo de bloques</string>
     <string name="tagline">Un mundo de bloques para explorar</string>
     <string name="new_world">Nuevo mundo</string>
     <string name="create_a_world">Crear un mundo</string>
