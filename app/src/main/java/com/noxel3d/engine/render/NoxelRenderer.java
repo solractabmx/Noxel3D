@@ -902,17 +902,36 @@ public class NoxelRenderer implements GLSurfaceView.Renderer {
         }
     }
 
-    /** Rebuilds each chunk that flowing water changed, once per chunk. */
+    /** Rebuilds changed water chunks and every boundary neighbor affected by the flow. */
     private void rebuildFlowChunks(java.util.Set<Long> cells) {
         if (cells.isEmpty()) return;
-        java.util.Set<Long> done = new java.util.HashSet<>();
+        java.util.Map<Long, int[]> representatives = new java.util.HashMap<>();
+        java.util.Map<Long, java.util.Set<Long>> boundaryCells = new java.util.HashMap<>();
         for (long k : cells) {
             int x = com.noxel3d.world.FluidFlow.keyX(k);
             int z = com.noxel3d.world.FluidFlow.keyZ(k);
             int cx = Math.floorDiv(x, World.CHUNK_SIZE);
             int cz = Math.floorDiv(z, World.CHUNK_SIZE);
-            if (done.add(((long) cx << 32) | (cz & 0xFFFFFFFFL))) {
-                chunks.rebuildFor(cx * World.CHUNK_SIZE, cz * World.CHUNK_SIZE);
+            long chunkKey = ((long) cx << 32) | (cz & 0xFFFFFFFFL);
+            representatives.putIfAbsent(chunkKey, new int[]{x, z});
+
+            int lx = Math.floorMod(x, World.CHUNK_SIZE);
+            int lz = Math.floorMod(z, World.CHUNK_SIZE);
+            if (lx == 0 || lx == World.CHUNK_SIZE - 1
+                    || lz == 0 || lz == World.CHUNK_SIZE - 1) {
+                boundaryCells.computeIfAbsent(chunkKey, ignored -> new java.util.HashSet<>())
+                        .add(com.noxel3d.world.FluidFlow.key(x, 0, z));
+            }
+        }
+        for (int[] pos : representatives.values()) {
+            chunks.rebuildFor(pos[0], pos[1]);
+        }
+        // Preserve the actual changed edge coordinates; using only chunk origins
+        // misses east/south edges and the diagonal corner invalidation.
+        for (java.util.Set<Long> edges : boundaryCells.values()) {
+            for (long edge : edges) {
+                chunks.rebuildFor(com.noxel3d.world.FluidFlow.keyX(edge),
+                        com.noxel3d.world.FluidFlow.keyZ(edge));
             }
         }
     }
