@@ -83,15 +83,19 @@ public final class GameClient {
                 byte t = in.readByte();
                 if (x < -(1 << 20) || x >= (1 << 20)
                         || z < -(1 << 20) || z >= (1 << 20)
-                        || y < -64 || y > 47) {
+                        || y < World.MIN_Y || y > World.MAX_Y) {
                     close();
                     throw new IOException("invalid block coordinate in world snapshot");
                 }
-                edits.put(World.encodeKey(x, y, z), t);
+                long key = World.encodeKey(x, y, z);
+                if (edits.put(key, t) != null) {
+                    close();
+                    throw new IOException("duplicate block in world snapshot");
+                }
             }
             received += entries;
         }
-        if (received != count) {
+        if (received != count || edits.size() != count) {
             close();
             throw new IOException("incomplete initial world snapshot");
         }
