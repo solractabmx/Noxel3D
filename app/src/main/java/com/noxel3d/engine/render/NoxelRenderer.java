@@ -535,9 +535,10 @@ public class NoxelRenderer implements GLSurfaceView.Renderer {
     @Override
     public void onDrawFrame(GL10 gl) {
         long now = System.nanoTime();
-        float dt = Math.min(0.1f, (now - lastNanos) / 1e9f);
+        float rawFrameSeconds = Math.max(0f, (now - lastNanos) / 1e9f);
+        float dt = Math.min(0.1f, rawFrameSeconds);
         lastNanos = now;
-        latestFrameMs = dt * 1000f;
+        latestFrameMs = rawFrameSeconds * 1000f;
         countFps(now);
         drainWorldTasks();
 
