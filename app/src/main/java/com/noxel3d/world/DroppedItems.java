@@ -97,7 +97,8 @@ public final class DroppedItems {
                 int support = (int) Math.floor(it.baseY - GROUND_OFFSET - 0.01f);
                 int sx = (int) Math.floor(it.x);
                 int sz = (int) Math.floor(it.z);
-                if (solid(world.get(sx, support, sz))) {
+                if (!world.isLoaded(sx, sz)) continue;
+                if (solid(world.getLoaded(sx, support, sz))) {
                     it.y = it.baseY + (float) Math.sin(it.age * 3.0) * BOB;
                     continue;
                 }
@@ -108,7 +109,10 @@ public final class DroppedItems {
             }
 
             int wx = (int) Math.floor(it.x), wy = (int) Math.floor(it.y), wz = (int) Math.floor(it.z);
-            if (BlockType.isFluid(world.get(wx, wy, wz))) {
+            // Do not force chunk generation from the per-frame dropped-item simulation.
+            // Keep items stationary until their chunk is streamed back in.
+            if (!world.isLoaded(wx, wz)) continue;
+            if (BlockType.isFluid(world.getLoaded(wx, wy, wz))) {
                 it.grounded = false;
                 if (BlockType.density(it.type) < 1f) {
                     // Floats: a spring pulls it gently up to just below the surface.
@@ -132,7 +136,7 @@ public final class DroppedItems {
             int bx = (int) Math.floor(it.x);
             int by = (int) Math.floor(it.y - GROUND_OFFSET - 0.01f);
             int bz = (int) Math.floor(it.z);
-            if (it.vy <= 0f && solid(world.get(bx, by, bz))) {
+            if (it.vy <= 0f && world.isLoaded(bx, bz) && solid(world.getLoaded(bx, by, bz))) {
                 it.grounded = true;
                 it.baseY = by + 1 + GROUND_OFFSET;
                 it.y = it.baseY;
@@ -179,8 +183,8 @@ public final class DroppedItems {
     /** The height of the water surface above a water cell, following the column up. */
     private static float surfaceAbove(World w, int x, int y, int z) {
         int top = y;
-        while (top + 1 <= World.MAX_Y && BlockType.isFluid(w.get(x, top + 1, z))) top++;
-        return top + BlockType.fluidHeight(w.get(x, top, z));
+        while (top + 1 <= World.MAX_Y && BlockType.isFluid(w.getLoaded(x, top + 1, z))) top++;
+        return top + BlockType.fluidHeight(w.getLoaded(x, top, z));
     }
 
     private static boolean solid(byte t) {
