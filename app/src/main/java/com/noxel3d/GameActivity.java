@@ -50,6 +50,7 @@ import com.noxel3d.net.MultiplayerSession;
 import com.noxel3d.net.Protocol;
 import com.noxel3d.world.PerlinNoise;
 import com.noxel3d.world.World;
+import com.noxel3d.world.WorldRestoreTask;
 import com.noxel3d.world.TimeMode;
 import com.noxel3d.world.WorldMode;
 
@@ -172,6 +173,8 @@ public class GameActivity extends Activity {
     private int[] savedWear;
     /** A save read before the renderer exists: its dropped items are restored when it is made. */
     private WorldSave.Data loadedData;
+    private WorldRestoreTask restoreTask;
+    private volatile boolean worldRestoreInProgress;
 
     private InventoryModel inventory;
     private SlotView[] hotbarSlots;
@@ -1229,9 +1232,11 @@ public class GameActivity extends Activity {
             savedWear = inventory.wearCopy();
             return;
         }
-        for (Map.Entry<Long, Byte> e : d.edits.entrySet()) {
-            long k = e.getKey();
-            world.set(World.keyX(k), World.keyY(k), World.keyZ(k), e.getValue());
+        if (!d.edits.isEmpty()) {
+            worldRestoreInProgress = true;
+            restoreTask = new WorldRestoreTask(world, uiHandler, d.edits,
+                    completed -> worldRestoreInProgress = false);
+            restoreTask.start();
         }
         savedTypes = d.types;
         savedCounts = d.counts;
@@ -1254,7 +1259,8 @@ public class GameActivity extends Activity {
      * With sync set, the file is written before this returns, so it survives the app closing.
      */
     private void saveProgress(boolean sync) {
-        if (save == null || world == null || client != null) return;
+        // Never overwrite the original save with a partially restored world.
+        if (save == null || world == null || client != null || worldRestoreInProgress) return;
         if (!inventory.isCreative()) {
             savedTypes = inventory.typesCopy();
             savedCounts = inventory.countsCopy();
@@ -1303,6 +1309,8 @@ public class GameActivity extends Activity {
         uiHandler.removeCallbacks(craftTicker);
         uiHandler.removeCallbacks(survivalTicker);
         uiHandler.removeCallbacks(radarTicker);
+        // If restoration is unfinished, leave the original save untouched.
+        if (restoreTask != null) restoreTask.cancel();
         // Snapshot and synchronously commit the final state before shutting down workers.
         returnCraftItems();
         saveProgress(true);
