@@ -175,6 +175,10 @@ public class NoxelRenderer implements GLSurfaceView.Renderer {
     }
     /** Items to drop, queued from the UI thread as {type, count}. */
     private final ConcurrentLinkedQueue<int[]> dropQueue = new ConcurrentLinkedQueue<>();
+    /** Saved-world mutations are drained on the GL thread, never on the UI thread. */
+    private final ConcurrentLinkedQueue<Runnable> worldTasks = new ConcurrentLinkedQueue<>();
+    private static final int MAX_WORLD_TASKS_PER_FRAME = 1;
+    private volatile boolean worldTasksClosed;
     private static final float DROP_SCALE = 0.28f;
     private static final float DROP_SPRITE = 0.32f;
     private static final float HELD_SPRITE = 0.45f;
@@ -428,8 +432,29 @@ public class NoxelRenderer implements GLSurfaceView.Renderer {
     }
 
     /** Stops background world workers when the owning Activity is destroyed. */
-    public void shutdown() {
+    public synchronized boolean queueWorldTask(Runnable task) {
+        if (task == null || worldTasksClosed) return false;
+        worldTasks.offer(task);
+        return true;
+    }
+
+    public synchronized void shutdown() {
+        worldTasksClosed = true;
+        worldTasks.clear();
         chunks.shutdown();
+    }
+
+    /** Runs a small bounded amount of world restoration work on the GL thread. */
+    private void drainWorldTasks() {
+        for (int i = 0; i < MAX_WORLD_TASKS_PER_FRAME; i++) {
+            Runnable task = worldTasks.poll();
+            if (task == null) break;
+            try {
+                task.run();
+            } catch (RuntimeException error) {
+                android.util.Log.e("SolraCraft", "Queued world task failed", error);
+            }
+        }
     }
 
     @Override
@@ -490,6 +515,7 @@ public class NoxelRenderer implements GLSurfaceView.Renderer {
         float dt = Math.min(0.1f, (now - lastNanos) / 1e9f);
         lastNanos = now;
         countFps(now);
+        drainWorldTasks();
 
         boolean moving = dpad.getForward() != 0f || dpad.getStrafe() != 0f;
         movingNow = moving;
