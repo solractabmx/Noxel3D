@@ -11,18 +11,24 @@ final class ChunkMesh {
     final int cx;
     final int cz;
     final int lodLevel;
+    final int requestedLodLevel;
     private final int vao;
     private final int vbo;
     private final int vertexCount;
 
     ChunkMesh(MeshData mesh, int cx, int cz) {
-        this(mesh, cx, cz, 0);
+        this(mesh, cx, cz, 0, 0);
     }
 
     ChunkMesh(MeshData mesh, int cx, int cz, int lodLevel) {
+        this(mesh, cx, cz, lodLevel, lodLevel);
+    }
+
+    ChunkMesh(MeshData mesh, int cx, int cz, int lodLevel, int requestedLodLevel) {
         this.cx = cx;
         this.cz = cz;
         this.lodLevel = lodLevel;
+        this.requestedLodLevel = requestedLodLevel;
         this.vertexCount = mesh.vertexCount;
 
         int[] ids = new int[2];
