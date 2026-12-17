@@ -19,7 +19,7 @@
         android:fontFamily="sans-serif"
         android:lineSpacingExtra="3dp"
         android:padding="12dp"
-        android:text="Loading..."
+        android:text="@string/loading"
         android:textColor="#FFFFFFFF"
         android:textSize="11sp" />
 
@@ -29,7 +29,7 @@
         android:layout_width="28dp"
         android:layout_height="28dp"
         android:layout_gravity="center"
-        android:contentDescription="Crosshair"
+        android:contentDescription="@string/crosshair"
         android:src="@drawable/ic_crosshair" />
 
     <!-- FPS counter (top right) -->
@@ -46,7 +46,7 @@
         android:paddingEnd="12dp"
         android:paddingTop="6dp"
         android:paddingBottom="6dp"
-        android:text="-- FPS"
+        android:text="@string/fps_value"
         android:textColor="#FFFFFFFF"
         android:textSize="13sp" />
 
@@ -66,7 +66,7 @@
             android:layout_height="64dp"
             android:layout_gravity="center"
             android:layout_margin="0dp"
-            android:contentDescription="Hold to break"
+            android:contentDescription="@string/hold_to_break"
             android:src="@drawable/ic_break" />
     </FrameLayout>
 
@@ -90,7 +90,7 @@
                 android:id="@+id/btn_up"
                 android:tag="ui_button"
                 style="@style/DpadIcon"
-                android:contentDescription="Forward"
+                android:contentDescription="@string/forward"
                 android:src="@drawable/ic_arrow_up" />
             <View android:layout_width="40dp" android:layout_height="40dp" android:layout_margin="2dp" />
         </LinearLayout>
@@ -103,7 +103,7 @@
                 android:id="@+id/btn_left"
                 android:tag="ui_button"
                 style="@style/DpadIcon"
-                android:contentDescription="Left"
+                android:contentDescription="@string/left"
                 android:src="@drawable/ic_arrow_left" />
             <View
                 android:layout_width="40dp"
@@ -115,7 +115,7 @@
                 android:id="@+id/btn_right"
                 android:tag="ui_button"
                 style="@style/DpadIcon"
-                android:contentDescription="Right"
+                android:contentDescription="@string/right"
                 android:src="@drawable/ic_arrow_right" />
         </LinearLayout>
 
@@ -128,7 +128,7 @@
                 android:id="@+id/btn_down"
                 android:tag="ui_button"
                 style="@style/DpadIcon"
-                android:contentDescription="Back"
+                android:contentDescription="@string/back"
                 android:src="@drawable/ic_arrow_down" />
             <View android:layout_width="40dp" android:layout_height="40dp" android:layout_margin="2dp" />
         </LinearLayout>
@@ -149,13 +149,13 @@
             android:id="@+id/btn_rise"
             android:tag="ui_button"
             style="@style/DpadIcon"
-            android:contentDescription="Rise"
+            android:contentDescription="@string/rise"
             android:src="@drawable/ic_arrow_up" />
         <ImageButton
             android:id="@+id/btn_descend"
             android:tag="ui_button"
             style="@style/DpadIcon"
-            android:contentDescription="Descend"
+            android:contentDescription="@string/descend"
             android:src="@drawable/ic_arrow_down" />
     </LinearLayout>
 
@@ -250,7 +250,7 @@
                     <TextView
                         android:layout_width="200dp"
                         android:layout_height="wrap_content"
-                        android:text="Inventory"
+                        android:text="@string/inventory"
                         android:textColor="#FFFFFFFF"
                         android:textSize="18sp"
                         android:textStyle="bold" />
@@ -262,7 +262,7 @@
                         android:layout_width="40dp"
                         android:layout_height="40dp"
                         android:layout_margin="0dp"
-                        android:contentDescription="Close inventory"
+                        android:contentDescription="@string/close_inventory"
                         android:src="@drawable/ic_close" />
                 </LinearLayout>
 
@@ -286,7 +286,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Crafting"
+                    android:text="@string/crafting"
                     android:textColor="#88FFFFFF"
                     android:textSize="13sp" />
 
@@ -302,7 +302,7 @@
                     android:layout_width="30dp"
                     android:layout_height="30dp"
                     android:layout_marginTop="10dp"
-                    android:contentDescription="Result"
+                    android:contentDescription="@string/result"
                     android:src="@drawable/ic_arrow_down"
                     android:tint="#88FFFFFF" />
 
@@ -332,20 +332,20 @@
                         android:tag="ui_chip"
                         style="@style/PickChip"
                         android:clickable="true"
-                        android:text="1" />
+                        android:text="@string/one" />
                     <TextView
                         android:id="@+id/pick_half"
                         android:tag="ui_chip"
                         style="@style/PickChip"
                         android:clickable="true"
-                        android:text="Half" />
+                        android:text="@string/half" />
 
                     <TextView
                         android:id="@+id/pick_all"
                         android:tag="ui_chip"
                         style="@style/PickChip"
                         android:clickable="true"
-                        android:text="All" />
+                        android:text="@string/all" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
@@ -360,7 +360,7 @@
         android:layout_gravity="top|center_horizontal"
         android:layout_margin="6dp"
         android:padding="3dp"
-        android:contentDescription="Pause"
+        android:contentDescription="@string/pause"
         android:src="@drawable/ic_pause" />
 
     <!-- Pause menu -->
@@ -385,7 +385,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center_horizontal"
-                android:text="Paused"
+                android:text="@string/paused"
                 android:textColor="#FFFFFFFF"
                 android:textSize="22sp"
                 android:textStyle="bold" />
@@ -412,35 +412,35 @@
                 android:tag="ui_button"
                 style="@style/PauseItem"
                 android:drawableStart="@drawable/ic_creative"
-                android:text="Switch to Creative" />
+                android:text="@string/switch_creative" />
 
             <TextView
                 android:id="@+id/btn_pause_host"
                 android:tag="ui_button"
                 style="@style/PauseItem"
                 android:drawableStart="@drawable/ic_host"
-                android:text="Host LAN" />
+                android:text="@string/host_lan" />
 
             <TextView
                 android:id="@+id/btn_pause_debug"
                 android:tag="ui_button"
                 style="@style/PauseItem"
                 android:drawableStart="@drawable/ic_debug"
-                android:text="Debug" />
+                android:text="@string/debug" />
 
             <TextView
                 android:id="@+id/btn_pause_settings"
                 android:tag="ui_button"
                 style="@style/PauseItem"
                 android:drawableStart="@drawable/ic_settings"
-                android:text="Settings" />
+                android:text="@string/settings" />
 
             <TextView
                 android:id="@+id/btn_exit"
                 android:tag="ui_button"
                 style="@style/PauseItem"
                 android:drawableStart="@drawable/ic_arrow_back"
-                android:text="Exit to menu" />
+                android:text="@string/exit_menu" />
         </LinearLayout>
             </ScrollView>
         </LinearLayout>
@@ -473,7 +473,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_horizontal"
-                    android:text="Settings"
+                    android:text="@string/settings"
                     android:textColor="#FFFFFFFF"
                     android:textSize="22sp"
                     android:textStyle="bold" />
@@ -497,7 +497,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Look sensitivity"
+                            android:text="@string/look_sensitivity_title"
                             android:textColor="#FFFFFFFF"
                             android:textSize="15sp"
                             android:textStyle="bold" />
@@ -505,7 +505,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="How fast the view turns."
+                            android:text="@string/look_sensitivity_desc"
                             android:textColor="#88FFFFFF"
                             android:textSize="12sp" />
                     </LinearLayout>
@@ -519,19 +519,19 @@
                             android:tag="ui_chip"
                             style="@style/SmallChip"
                             android:clickable="true"
-                            android:text="Low" />
+                            android:text="@string/low" />
                         <TextView
                             android:id="@+id/g_look_normal"
                             android:tag="ui_chip"
                             style="@style/SmallChip"
                             android:clickable="true"
-                            android:text="Normal" />
+                            android:text="@string/normal" />
                         <TextView
                             android:id="@+id/g_look_high"
                             android:tag="ui_chip"
                             style="@style/SmallChip"
                             android:clickable="true"
-                            android:text="High" />
+                            android:text="@string/high" />
                     </LinearLayout>
                 </LinearLayout>
                 <LinearLayout
@@ -553,7 +553,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Creative fly speed"
+                            android:text="@string/fly_speed_title"
                             android:textColor="#FFFFFFFF"
                             android:textSize="15sp"
                             android:textStyle="bold" />
@@ -561,7 +561,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="How fast you fly."
+                            android:text="@string/fly_speed_desc"
                             android:textColor="#88FFFFFF"
                             android:textSize="12sp" />
                     </LinearLayout>
@@ -575,19 +575,19 @@
                             android:tag="ui_chip"
                             style="@style/SmallChip"
                             android:clickable="true"
-                            android:text="Slow" />
+                            android:text="@string/slow" />
                         <TextView
                             android:id="@+id/g_fly_normal"
                             android:tag="ui_chip"
                             style="@style/SmallChip"
                             android:clickable="true"
-                            android:text="Normal" />
+                            android:text="@string/normal" />
                         <TextView
                             android:id="@+id/g_fly_fast"
                             android:tag="ui_chip"
                             style="@style/SmallChip"
                             android:clickable="true"
-                            android:text="Fast" />
+                            android:text="@string/fast" />
                     </LinearLayout>
                 </LinearLayout>
                 <LinearLayout
@@ -609,7 +609,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="FPS counter"
+                            android:text="@string/fps_counter_title"
                             android:textColor="#FFFFFFFF"
                             android:textSize="15sp"
                             android:textStyle="bold" />
@@ -617,7 +617,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Show the frame rate."
+                            android:text="@string/fps_desc"
                             android:textColor="#88FFFFFF"
                             android:textSize="12sp" />
                     </LinearLayout>
@@ -631,13 +631,13 @@
                             android:tag="ui_chip"
                             style="@style/SmallChip"
                             android:clickable="true"
-                            android:text="On" />
+                            android:text="@string/on" />
                         <TextView
                             android:id="@+id/g_fps_off"
                             android:tag="ui_chip"
                             style="@style/SmallChip"
                             android:clickable="true"
-                            android:text="Off" />
+                            android:text="@string/off" />
                     </LinearLayout>
                 </LinearLayout>
                 <LinearLayout
@@ -659,7 +659,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Haptic feedback"
+                            android:text="@string/haptic_feedback"
                             android:textColor="#FFFFFFFF"
                             android:textSize="15sp"
                             android:textStyle="bold" />
@@ -667,7 +667,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="A short buzz when you break or place."
+                            android:text="@string/haptic_desc"
                             android:textColor="#88FFFFFF"
                             android:textSize="12sp" />
                     </LinearLayout>
@@ -681,13 +681,13 @@
                             android:tag="ui_chip"
                             style="@style/SmallChip"
                             android:clickable="true"
-                            android:text="On" />
+                            android:text="@string/on" />
                         <TextView
                             android:id="@+id/g_haptics_off"
                             android:tag="ui_chip"
                             style="@style/SmallChip"
                             android:clickable="true"
-                            android:text="Off" />
+                            android:text="@string/off" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -710,7 +710,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Lighting"
+                            android:text="@string/lighting"
                             android:textColor="#FFFFFFFF"
                             android:textSize="15sp"
                             android:textStyle="bold" />
@@ -718,7 +718,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="A short buzz when you break or place."
+                            android:text="@string/haptic_desc"
                             android:textColor="#88FFFFFF"
                             android:textSize="12sp" />
                     </LinearLayout>
@@ -732,13 +732,13 @@
                             android:tag="ui_chip"
                             style="@style/SmallChip"
                             android:clickable="true"
-                            android:text="On" />
+                            android:text="@string/on" />
                         <TextView
                             android:id="@+id/g_light_off"
                             android:tag="ui_chip"
                             style="@style/SmallChip"
                             android:clickable="true"
-                            android:text="Off" />
+                            android:text="@string/off" />
                     </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
@@ -750,7 +750,7 @@
             style="@style/DpadIcon"
             android:layout_gravity="top|start"
             android:layout_margin="16dp"
-            android:contentDescription="Back"
+            android:contentDescription="@string/back"
             android:src="@drawable/ic_arrow_back" />
     </FrameLayout>
 </FrameLayout>
