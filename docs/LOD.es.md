@@ -1,0 +1,85 @@
+# Diseño seguro del LOD — SolraCraft
+
+## Estado
+
+Diseño técnico previo a la implementación. El LOD todavía no está activo y no cambia el formato de mundos, las partidas guardadas ni el protocolo LAN.
+
+## Hallazgos de la inspección
+
+- Los chunks miden 16 × 112 × 16 bloques y abarcan Y=-64..47.
+- `ChunkMesher` crea una malla greedy de cubos, añade los bloques tipo `CROSS` y genera el agua por separado.
+- Los árboles usan `LOG` y `LEAVES`; los arbustos usan `BUSH`.
+- Las cuevas se generan como huecos reales dentro del volumen, no como una textura superficial.
+- Los mods pueden introducir bloques cúbicos personalizados. Su definición actual no indica si son terreno, vegetación u objetos.
+- Los chunks editados por jugadores se identifican con `Chunk.isModified()`, pero esa marca no clasifica cada bloque.
+- El renderer mantiene una malla sólida y otra de agua por chunk; las revisiones de malla descartan resultados obsoletos.
+
+## Reglas que no se deben romper
+
+1. El LOD será exclusivamente visual: no modificará bloques, colisiones, raycast, inventario, guardado, generación, fluidos ni LAN.
+2. Nunca se aplicará una reducción volumétrica genérica a un chunk que pueda contener cuevas, bloques especiales, construcciones o contenido de mods.
+3. Las mallas de agua seguirán separadas y no se simplificarán junto con el terreno.
+4. Las ediciones del jugador deben conservarse exactamente. Mientras no exista una clasificación por bloque, un chunk editado debe permanecer en LOD0.
+5. Los bloques de mods deben permanecer en LOD0 por defecto hasta que el sistema de contenido permita declarar explícitamente su categoría visual.
+6. Los chunks cercanos y las zonas de transición deben conservar bordes compatibles. No se aceptan grietas visibles ni caras duplicadas.
+7. Los objetos no pueden desaparecer por una simplificación del terreno. La separación de objetos debe ser una salida adicional de malla, no una eliminación de bloques de la fuente.
+8. Cada resultado CPU debe llevar la revisión y el nivel LOD solicitado; el renderer debe descartar resultados antiguos y liberar los recursos GPU sustituidos en el hilo GL.
+
+## Clasificación visual prevista
+
+- **Terreno:** superficie natural que puede admitir simplificación cuando se demuestre que el volumen es seguro.
+- **Objetos:** troncos, hojas, arbustos y futuros elementos que deban conservar silueta propia.
+- **Contenido especial:** cuevas, ores expuestos, bloques personalizados, estructuras y bloques colocados por jugadores. Se conserva en LOD0.
+- **Agua:** malla independiente, sin cambios en esta fase.
+
+Los bloques cúbicos personalizados de mods se consideran contenido especial por defecto. No se inferirá su categoría a partir del nombre, textura o color.
+
+## Implementación por etapas
+
+### Etapa 1 — Separación sin pérdida
+
+- Extender el resultado de `ChunkMesher` para entregar mallas de terreno y objetos por separado.
+- Mantener todos los bloques y las reglas actuales de visibilidad.
+- Mantener agua independiente.
+- Hacer que `ChunkRenderer` publique y retire las mallas como una unidad coherente por revisión.
+- Verificar que la suma de geometría de las salidas nuevas equivale a la geometría anterior.
+
+### Etapa 2 — Elegibilidad conservadora
+
+- Inspeccionar el snapshot real del chunk, no asumir que el generador produjo terreno limpio.
+- Rechazar LOD para chunks editados, con bloques de mods o con cavidades/elementos que no estén soportados por el simplificador.
+- Si falta información o hay duda, usar LOD0.
+
+### Etapa 3 — LOD de terreno y transiciones
+
+- Crear una malla de superficie de menor detalle únicamente para chunks elegibles.
+- Mantener los límites del chunk compatibles con los vecinos de mayor detalle mediante stitching o una banda de borde de detalle completo.
+- No usar downsampling simple de alturas: debe comprobarse la continuidad y la preservación de los perfiles de montaña, costa y río.
+- Mantener cuevas y volúmenes complejos en LOD0.
+
+### Etapa 4 — Objetos y selección adaptativa
+
+- Definir niveles de detalle independientes para objetos.
+- No retirar árboles, hojas ni vegetación solo porque el terreno use un LOD inferior.
+- Seleccionar el nivel por distancia y calidad, con histéresis para evitar cambios constantes.
+- Medir vértices, memoria CPU/GPU y tiempo de construcción antes de afirmar que hay una mejora.
+
+## Criterios de aceptación
+
+- La separación de mallas no cambia la geometría visible en LOD0.
+- No se pierden bloques ni aparecen huecos en cuevas, construcciones, árboles, vegetación, agua o contenido de mods.
+- No aparecen grietas en los límites entre niveles.
+- Las ediciones siguen visibles después de reconstruir una malla.
+- Los resultados asíncronos obsoletos no sustituyen mallas nuevas.
+- Se documentan mediciones comparables de vértices, bytes y tiempo de construcción.
+- Si una condición de seguridad no puede demostrarse, el chunk se dibuja en LOD0.
+
+## Archivos que previsiblemente participarán
+
+- `world/ChunkMesher.java`
+- `world/MeshData.java`
+- `engine/render/ChunkMesh.java`
+- `engine/render/ChunkRenderer.java`
+- Posteriormente, metadatos de clasificación visual en el registro de contenido y documentación para mods.
+
+No se deben modificar `WorldSave`, el formato de guardado ni el protocolo de red para implementar LOD.
