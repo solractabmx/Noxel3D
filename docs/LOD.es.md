@@ -77,7 +77,7 @@ Los bloques cúbicos personalizados de mods se consideran contenido especial por
 - La separación de mallas no cambia la geometría visible en LOD0.
 - No se pierden bloques ni aparecen huecos en cuevas, construcciones, árboles, vegetación, agua o contenido de mods.
 - No aparecen grietas en los límites entre niveles, incluidos bordes planos, perfiles variables y esquinas.
-- Las columnas vecinas ausentes, modificadas o no naturales provocan fallback a LOD0.
+- Las columnas vecinas ausentes o con contenido no natural provocan fallback a LOD0; la coordinación explícita con el estado de modificación de vecinos queda pendiente de integración.
 - Las ediciones siguen visibles después de reconstruir una malla.
 - Los resultados asíncronos obsoletos no sustituyen mallas nuevas.
 - Se documentan mediciones comparables de vértices, bytes y tiempo de construcción.
