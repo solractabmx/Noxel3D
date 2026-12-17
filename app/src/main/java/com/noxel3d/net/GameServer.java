@@ -199,6 +199,10 @@ public final class GameServer {
                 socket.setSoTimeout(0);
                 if (name.length() > 24) name = name.substring(0, 24);
 
+                if (world.editCount() > Protocol.MAX_SYNC_EDITS) {
+                    // Avoid allocating a large copy just to reject an oversized world.
+                    return;
+                }
                 Map<Long, Byte> initialEdits = world.editsSnapshot();
                 if (initialEdits.size() > Protocol.MAX_SYNC_EDITS) {
                     // The current protocol sends the initial snapshot as one bounded message.
