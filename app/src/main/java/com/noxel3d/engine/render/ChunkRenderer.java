@@ -207,10 +207,9 @@ public final class ChunkRenderer {
                     MeshData water = ChunkMesher.buildWater(snapshot, cx, cz);
                     completedMeshes.add(new MeshResult(cx, cz, revision, solid, water));
                 } catch (RuntimeException error) {
-                    android.util.Log.e("SolraCraft", "Chunk meshing failed: " + cx + "," + cz, error);
-                    dirtyMeshes.add(key);
-                } finally {
                     pendingMeshes.remove(key);
+                    dirtyMeshes.add(key);
+                    android.util.Log.e("SolraCraft", "Chunk meshing failed: " + cx + "," + cz, error);
                 }
             });
             dirtyMeshes.remove(key);
@@ -234,10 +233,12 @@ public final class ChunkRenderer {
             long currentRevision = meshRevisions.getOrDefault(key, 0L);
 
             if (result.revision != currentRevision) {
+                pendingMeshes.remove(key);
                 dirtyMeshes.add(key);
                 continue;
             }
             if (dx > keepRadius || dz > keepRadius || !hasMeshingNeighborhood(result.cx, result.cz)) {
+                pendingMeshes.remove(key);
                 dirtyMeshes.remove(key);
                 continue;
             }
@@ -248,6 +249,7 @@ public final class ChunkRenderer {
             WaterMesh oldWater = waters.put(key, newWater);
             if (oldSolid != null) oldSolid.delete();
             if (oldWater != null) oldWater.delete();
+            pendingMeshes.remove(key);
             dirtyMeshes.remove(key);
             uploaded++;
         }
