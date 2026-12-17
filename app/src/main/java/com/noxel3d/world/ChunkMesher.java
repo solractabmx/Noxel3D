@@ -165,10 +165,33 @@ public final class ChunkMesher {
     }
 
     private static int findSurfaceY(Snapshot snapshot, int x, int z) {
-        for (int y = World.MAX_Y; y >= World.MIN_Y; y--) {
-            if (snapshot.get(x, y, z) != BlockType.AIR) return y;
+        boolean reachedAir = false;
+        int topY = World.MIN_Y - 1;
+        byte topBlock = BlockType.AIR;
+        for (int y = World.MIN_Y; y <= World.MAX_Y; y++) {
+            byte block = snapshot.get(x, y, z);
+            if (block == BlockType.AIR) {
+                reachedAir = true;
+                continue;
+            }
+            if (reachedAir) {
+                throw new IllegalStateException("LOD boundary contains a cave or overhang");
+            }
+            if (block != BlockType.UNBREAKABLE && block != BlockType.STONE
+                    && block != BlockType.DIRT && block != BlockType.GRASS) {
+                throw new IllegalStateException("LOD boundary contains a special block");
+            }
+            if ((y == World.MIN_Y || y == World.MIN_Y + 1)
+                    && block != BlockType.UNBREAKABLE) {
+                throw new IllegalStateException("LOD boundary has an unsafe world base");
+            }
+            topY = y;
+            topBlock = block;
         }
-        throw new IllegalStateException("LOD surface sample is missing");
+        if (!reachedAir || (topBlock != BlockType.GRASS && topBlock != BlockType.DIRT)) {
+            throw new IllegalStateException("LOD boundary surface is not natural terrain");
+        }
+        return topY;
     }
 
     private static void emitSurfaceCell(FloatBuffer fb, int originX, int originZ,
