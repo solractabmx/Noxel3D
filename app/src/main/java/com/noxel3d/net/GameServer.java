@@ -97,7 +97,8 @@ public final class GameServer {
         } catch (IOException ignored) {
             // already closed
         }
-        for (ClientConn c : clients.values()) c.close();
+        for (ClientConn c : allClients) c.close();
+        allClients.clear();
         clients.clear();
     }
 
