@@ -13,8 +13,10 @@ public final class Protocol {
     /** TCP port the host listens on for players. */
     public static final int GAME_PORT = 45455;
     public static final String BEACON_PREFIX = "NOXEL1";
-    /** Maximum block edits accepted in the current single-message world snapshot. */
-    public static final int MAX_SYNC_EDITS = 200_000;
+    /** Maximum edits accepted in a complete initial world transfer. */
+    public static final int MAX_SYNC_EDITS = 1_000_000;
+    /** A snapshot is split into bounded packets to avoid giant socket messages. */
+    public static final int MAX_SYNC_BATCH_EDITS = 4_096;
 
     public static boolean validPose(float x, float y, float z, float yaw, float pitch) {
         return Float.isFinite(x) && Float.isFinite(y) && Float.isFinite(z)
@@ -36,6 +38,8 @@ public final class Protocol {
     public static final byte S_BLOCK = 14;
     /** Sent by the host every few seconds, so a silent connection can be detected. */
     public static final byte S_PING = 15;
+    /** One ordered portion of the initial world snapshot. */
+    public static final byte S_WORLD_BATCH = 16;
 
     /** Writes one message body. */
     public interface Writer {
