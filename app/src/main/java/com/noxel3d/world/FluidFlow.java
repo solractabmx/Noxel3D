@@ -38,14 +38,17 @@ public final class FluidFlow {
     public Set<Long> tick(World w, int maxCells) {
         Set<Long> changed = new HashSet<>();
         if (maxCells <= 0 || pending.isEmpty()) return changed;
-        List<Long> batch = new ArrayList<>(pending);
-        pending.clear();
-        int n = Math.min(batch.size(), maxCells);
-        for (int i = 0; i < n; i++) {
-            long k = batch.get(i);
+        // Remove only the work budget before evaluating: evaluate() may enqueue neighbours,
+        // so iterating the live set while applying changes would cause concurrent modification.
+        List<Long> batch = new ArrayList<>(Math.min(pending.size(), maxCells));
+        java.util.Iterator<Long> iterator = pending.iterator();
+        while (iterator.hasNext() && batch.size() < maxCells) {
+            batch.add(iterator.next());
+            iterator.remove();
+        }
+        for (long k : batch) {
             evaluate(w, keyX(k), keyY(k), keyZ(k), changed);
         }
-        for (int i = n; i < batch.size(); i++) pending.add(batch.get(i));
         return changed;
     }
 
