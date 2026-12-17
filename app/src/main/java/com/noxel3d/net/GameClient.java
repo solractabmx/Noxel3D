@@ -42,7 +42,10 @@ public final class GameClient {
         out = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
 
         out.writeByte(Protocol.C_HELLO);
-        out.writeUTF(playerName);
+        String safeName = playerName == null ? "Player" : playerName.trim();
+        if (safeName.isEmpty()) safeName = "Player";
+        if (safeName.length() > 24) safeName = safeName.substring(0, 24);
+        out.writeUTF(safeName);
         out.flush();
 
         if (in.readByte() != Protocol.S_WELCOME) throw new IOException("unexpected reply from host");
@@ -51,6 +54,10 @@ public final class GameClient {
         modeKey = in.readUTF();
         seed = in.readLong();
         int count = in.readInt();
+        if (count < 0 || count > Protocol.MAX_SYNC_EDITS) {
+            close();
+            throw new IOException("invalid initial world snapshot size");
+        }
         for (int i = 0; i < count; i++) {
             int x = in.readInt();
             int y = in.readInt();
@@ -82,6 +89,7 @@ public final class GameClient {
                     final float z = in.readFloat();
                     final float yaw = in.readFloat();
                     final float pitch = in.readFloat();
+                    if (!Protocol.validPose(x, y, z, yaw, pitch)) throw new IOException("invalid player pose");
                     session.post(() -> session.players().pose(id, x, y, z, yaw, pitch));
                 } else if (type == Protocol.S_PLAYER_LEAVE) {
                     final int id = in.readInt();
