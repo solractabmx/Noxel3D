@@ -92,6 +92,14 @@ public final class World {
         return c.get(Math.floorMod(x, CHUNK_SIZE), y, Math.floorMod(z, CHUNK_SIZE));
     }
 
+    /** Reads an already generated chunk without triggering synchronous terrain generation. */
+    public synchronized byte getLoaded(int x, int y, int z) {
+        if (y < MIN_Y || y > MAX_Y) return BlockType.AIR;
+        Chunk c = chunks.get(chunkKey(chunkCoord(x), chunkCoord(z)));
+        if (c == null) return BlockType.AIR;
+        return c.get(Math.floorMod(x, CHUNK_SIZE), y, Math.floorMod(z, CHUNK_SIZE));
+    }
+
     /** Water flow. Every change marks its neighbours for re-evaluation. */
     public final FluidFlow flow = new FluidFlow();
 
@@ -231,7 +239,7 @@ public final class World {
         int prevX = x, prevY = y, prevZ = z;
         boolean first = true;
         while (true) {
-            byte type = get(x, y, z);
+            byte type = getLoaded(x, y, z);
             boolean hit = type != BlockType.AIR
                     && (mode != RAY_SOLID || !BlockType.isFluid(type));
             if (hit) {
