@@ -18,11 +18,11 @@ public final class GameSettings {
 
     /** 0 Low, 1 Normal, 2 High. */
     public int lookLevel() {
-        return prefs.getInt("look", 1);
+        return Math.max(0, Math.min(2, prefs.getInt("look", 1)));
     }
 
     public void setLookLevel(int level) {
-        prefs.edit().putInt("look", level).apply();
+        prefs.edit().putInt("look", Math.max(0, Math.min(2, level))).apply();
     }
 
     public float lookScale() {
@@ -31,15 +31,25 @@ public final class GameSettings {
 
     /** 0 Slow, 1 Normal, 2 Fast. */
     public int flyLevel() {
-        return prefs.getInt("fly", 1);
+        return Math.max(0, Math.min(2, prefs.getInt("fly", 1)));
     }
 
     public void setFlyLevel(int level) {
-        prefs.edit().putInt("fly", level).apply();
+        prefs.edit().putInt("fly", Math.max(0, Math.min(2, level))).apply();
     }
 
     public float flyScale() {
         return FLY_SCALE[flyLevel()];
+    }
+
+    /** App language: Spanish is the default; English is optional. */
+    public String language() {
+        String value = prefs.getString("language", "es");
+        return "en".equals(value) ? "en" : "es";
+    }
+
+    public void setLanguage(String language) {
+        prefs.edit().putString("language", "en".equals(language) ? "en" : "es").apply();
     }
 
     public boolean showFps() {
