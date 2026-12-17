@@ -154,7 +154,46 @@ public final class World {
      * Copies one chunk and its one-block border under the world lock.
      * Layout matches ChunkMesher's padded snapshot; missing columns are treated as air.
      */
+    /** Immutable block data for a 3x3 neighborhood, captured under one world lock. */
+    public static final class ChunkNeighborhoodData {
+        public final byte[][] regions;
+        public final boolean[] modified;
+
+        private ChunkNeighborhoodData(byte[][] regions, boolean[] modified) {
+            this.regions = regions;
+            this.modified = modified;
+        }
+    }
+
     public synchronized byte[] copyChunkRegion(int cx, int cz) {
+        return copyChunkRegionLocked(cx, cz);
+    }
+
+    /**
+     * Atomically copies the center chunk and its eight neighbors. Array index is
+     * (dz + 1) * 3 + (dx + 1), so the center is index 4.
+     */
+    public synchronized ChunkNeighborhoodData copyChunkNeighborhood(int cx, int cz) {
+        byte[][] regions = new byte[9][];
+        boolean[] modified = new boolean[9];
+        for (int dz = -1; dz <= 1; dz++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                int index = (dz + 1) * 3 + dx + 1;
+                int nx = cx + dx;
+                int nz = cz + dz;
+                Chunk chunk = chunks.get(chunkKey(nx, nz));
+                if (chunk == null) {
+                    throw new IllegalStateException("LOD neighborhood is incomplete");
+                }
+                modified[index] = chunk.isModified();
+                regions[index] = copyChunkRegionLocked(nx, nz);
+            }
+        }
+        return new ChunkNeighborhoodData(regions, modified);
+    }
+
+    /** Caller must hold this World monitor. */
+    private byte[] copyChunkRegionLocked(int cx, int cz) {
         final int width = CHUNK_SIZE + 2;
         final int depth = CHUNK_SIZE + 2;
         final int height = SIZE_Y + 2;
