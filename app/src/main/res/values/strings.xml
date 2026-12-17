@@ -38,6 +38,9 @@
     <string name="fly_speed">VELOCIDAD DE VUELO</string>
     <string name="slow">Lenta</string>
     <string name="fast">Rápida</string>
+    <string name="render_distance">DISTANCIA DE DIBUJADO</string>
+    <string name="near">Cerca</string>
+    <string name="far">Lejos</string>
     <string name="fps_counter">CONTADOR DE FPS</string>
     <string name="on">Activado</string>
     <string name="off">Desactivado</string>
