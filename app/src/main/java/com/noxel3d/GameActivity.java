@@ -1235,7 +1235,7 @@ public class GameActivity extends Activity {
         if (!d.edits.isEmpty()) {
             worldRestoreInProgress = true;
             restoreTask = new WorldRestoreTask(world, uiHandler, d.edits,
-                    completed -> worldRestoreInProgress = false);
+                    completed -> worldRestoreInProgress = !completed);
             restoreTask.start();
         }
         savedTypes = d.types;
