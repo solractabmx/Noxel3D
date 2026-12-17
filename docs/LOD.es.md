@@ -2,7 +2,9 @@
 
 ## Estado
 
-Diseño técnico previo a la implementación. El LOD todavía no está activo y no cambia el formato de mundos, las partidas guardadas ni el protocolo LAN.
+- Etapa 1 (separación visual sin pérdida): implementada en la rama de trabajo; pendiente de compilación y prueba en dispositivo.
+- Etapas 2–4 (elegibilidad, simplificación y selección LOD): todavía no implementadas.
+- El LOD todavía no está activo y no cambia el formato de mundos, las partidas guardadas ni el protocolo LAN.
 
 ## Hallazgos de la inspección
 
@@ -28,21 +30,23 @@ Diseño técnico previo a la implementación. El LOD todavía no está activo y 
 ## Clasificación visual prevista
 
 - **Terreno:** superficie natural que puede admitir simplificación cuando se demuestre que el volumen es seguro.
-- **Objetos:** troncos, hojas, arbustos y futuros elementos que deban conservar silueta propia.
-- **Contenido especial:** cuevas, ores expuestos, bloques personalizados, estructuras y bloques colocados por jugadores. Se conserva en LOD0.
+- **Objetos:** troncos, hojas y bloques con renderizado `CROSS` (incluidos arbustos). Se emiten a una malla visual independiente; esto no reduce su detalle.
+- **Contenido especial:** cuevas, ores expuestos, bloques cúbicos personalizados, estructuras y bloques colocados por jugadores. Se conserva en LOD0. Los bloques personalizados `CROSS` se separan por su tipo de renderizado, pero tampoco reciben simplificación.
 - **Agua:** malla independiente, sin cambios en esta fase.
 
 Los bloques cúbicos personalizados de mods se consideran contenido especial por defecto. No se inferirá su categoría a partir del nombre, textura o color.
 
 ## Implementación por etapas
 
-### Etapa 1 — Separación sin pérdida
+### Etapa 1 — Separación sin pérdida (implementada; falta prueba en dispositivo)
 
-- Extender el resultado de `ChunkMesher` para entregar mallas de terreno y objetos por separado.
-- Mantener todos los bloques y las reglas actuales de visibilidad.
-- Mantener agua independiente.
-- Hacer que `ChunkRenderer` publique y retire las mallas como una unidad coherente por revisión.
-- Verificar que la suma de geometría de las salidas nuevas equivale a la geometría anterior.
+- `ChunkMesher.buildSeparated()` produce mallas independientes de terreno y objetos.
+- Los bloques vecinos de ambas capas siguen participando en la misma prueba de visibilidad; no se borran caras por separar las salidas.
+- El agua continúa como malla independiente.
+- `ChunkRenderer` transporta, publica, dibuja y retira la capa de objetos junto con la malla sólida.
+- Se conserva el límite total de 4 MiB para las dos mallas CPU combinadas.
+- Se mantiene el método combinado anterior para compatibilidad con otros posibles llamadores.
+- Verificación estática de integración: 10 comprobaciones de código pasaron. No equivale a compilación ni a prueba visual.
 
 ### Etapa 2 — Elegibilidad conservadora
 
