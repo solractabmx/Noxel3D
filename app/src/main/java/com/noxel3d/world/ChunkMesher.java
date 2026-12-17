@@ -482,6 +482,23 @@ public final class ChunkMesher {
     }
 
     /**
+     * Compatibility entry point that combines the separated terrain and object
+     * layers into the single mesh expected by older callers.
+     */
+    public static MeshData build(Snapshot snapshot, int cx, int cz, int[] hidden) {
+        MeshParts parts = buildSeparated(snapshot, cx, cz, hidden);
+        long totalVertices = (long) parts.terrain.vertexCount + parts.objects.vertexCount;
+        if (totalVertices > Integer.MAX_VALUE) {
+            throw new IllegalStateException("Chunk mesh vertex count overflow");
+        }
+        FloatBuffer combined = allocateMeshBuffer(totalVertices * FLOATS_PER_VERTEX);
+        combined.put(parts.terrain.buffer.duplicate());
+        combined.put(parts.objects.buffer.duplicate());
+        combined.flip();
+        return new MeshData(combined, (int) totalVertices);
+    }
+
+    /**
      * Builds visually separated terrain and built-in vegetation/object geometry.
      * Visibility still considers all neighboring blocks, including blocks emitted
      * into the other mesh, so this is a lossless layer split rather than an LOD.
@@ -630,6 +647,21 @@ public final class ChunkMesher {
             int[] n = NORMALS[face];
             fb.put(x).put(y).put(z).put(n[0]).put(n[1]).put(n[2]).put(tu).put(tv).put(tileU);
         }
+    }
+
+    /** Each crossed plant is emitted as two quads (six vertices each). */
+    private static int countCrossVertices(byte[] blocks) {
+        int count = 0;
+        for (int x = 0; x < World.CHUNK_SIZE; x++) {
+            for (int y = 0; y < World.SIZE_Y; y++) {
+                for (int z = 0; z < World.CHUNK_SIZE; z++) {
+                    if (BlockType.isCross(blocks[index(x + 1, y + 1, z + 1)])) {
+                        count = Math.addExact(count, 12);
+                    }
+                }
+            }
+        }
+        return count;
     }
 
     private static void emitCrossBlocks(FloatBuffer fb, byte[] blocks, int originX, int originZ) {
