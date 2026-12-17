@@ -3,9 +3,9 @@ package com.noxel3d.world;
 /**
  * Conservative coordination gate for terrain LOD across a 3x3 chunk neighborhood.
  *
- * A coarse level is allowed only when the center chunk and all eight surrounding
- * chunks have independently requested the same level and every neighbor has
- * passed the conservative surface-LOD eligibility check. Otherwise the caller
+ * A coarse level is allowed only when all eight neighbors have passed the
+ * conservative boundary eligibility check. Neighbor levels may differ because
+ * each coarse mesh keeps a full-resolution perimeter band. Otherwise the caller
  * must keep the center chunk at LOD0.
  *
  * This class does not build meshes, inspect or mutate world data, or select
@@ -24,11 +24,13 @@ public final class LodCoordinator {
 
     /**
      * Resolves a requested level against the complete neighborhood.
+     * Mixed neighbor levels are safe because every coarse mesh retains a full-resolution
+     * edge band and computes its own boundary walls from the atomic neighborhood snapshot.
      *
      * @param centerLevel requested level for the center chunk (0, 1, or 2)
      * @param neighborLevels requested levels for all eight neighbors
-     * @param neighborEligible whether each neighbor passed surface-LOD validation
-     * @return centerLevel only when the entire neighborhood agrees; otherwise LOD0
+     * @param neighborEligible whether each neighbor's touching boundary passed validation
+     * @return centerLevel when all eight boundaries are eligible; otherwise LOD0
      */
     public static int resolveLevel(int centerLevel,
                                    int[] neighborLevels,
@@ -41,7 +43,7 @@ public final class LodCoordinator {
         }
 
         for (int i = 0; i < NEIGHBOR_COUNT; i++) {
-            if (!neighborEligible[i] || neighborLevels[i] != centerLevel) {
+            if (!neighborEligible[i] || !isValidLevel(neighborLevels[i])) {
                 return LOD0;
             }
         }
