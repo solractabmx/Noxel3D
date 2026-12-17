@@ -93,6 +93,8 @@ public class NoxelRenderer implements GLSurfaceView.Renderer {
     private long lastPoseNanos;
     private long fpsWindowStart;
     private int fpsFrames;
+    private volatile int latestFps;
+    private volatile float latestFrameMs;
 
     /** Time of day, 0 to 1 over one full day. */
     private float dayTime = 0.2f;
@@ -219,6 +221,13 @@ public class NoxelRenderer implements GLSurfaceView.Renderer {
     /** The latest debug snapshot (position, facing, loaded chunks), or null outside debug. */
     public DebugSnapshot debugSnapshot() {
         return snapshot;
+    }
+
+    /** Thread-safe text snapshot for the optional UI diagnostics overlay. */
+    public String performanceText() {
+        String base = chunks.performanceSnapshot();
+        return base.replace("FPS: see counter  |  frame budget: 16.7 ms",
+                String.format(java.util.Locale.US, "FPS: %d  |  frame: %.2f ms", latestFps, latestFrameMs));
     }
 
     /** Debug mode shows extra detail under the status panel. */
@@ -524,6 +533,7 @@ public class NoxelRenderer implements GLSurfaceView.Renderer {
         long now = System.nanoTime();
         float dt = Math.min(0.1f, (now - lastNanos) / 1e9f);
         lastNanos = now;
+        latestFrameMs = dt * 1000f;
         countFps(now);
         drainWorldTasks();
 
@@ -757,6 +767,7 @@ public class NoxelRenderer implements GLSurfaceView.Renderer {
         long elapsed = now - fpsWindowStart;
         if (elapsed >= FPS_WINDOW_NS) {
             int measured = Math.round(fpsFrames * 1e9f / elapsed);
+            latestFps = measured;
             fps.accept(measured);
             if (adaptiveQuality) adjustAdaptiveQuality(measured);
             fpsFrames = 0;
