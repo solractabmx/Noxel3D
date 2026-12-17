@@ -17,6 +17,8 @@ import java.nio.FloatBuffer;
 public final class ChunkMesher {
 
     public static final int FLOATS_PER_VERTEX = 9;
+    /** Hard ceiling for one CPU-side mesh buffer (keeps pathological chunks from exhausting direct memory). */
+    private static final int MAX_MESH_BYTES = 8 * 1024 * 1024;
 
     public static final int[][] NORMALS = {
             {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}
@@ -107,9 +109,8 @@ public final class ChunkMesher {
             }
         }
 
-        int floats = verts * FLOATS_PER_VERTEX;
-        FloatBuffer fb = ByteBuffer.allocateDirect(Math.max(1, floats) * 4)
-                .order(ByteOrder.nativeOrder()).asFloatBuffer();
+        long floatCount = (long) verts * FLOATS_PER_VERTEX;
+        FloatBuffer fb = allocateMeshBuffer(floatCount);
 
         for (int lx = 0; lx < World.CHUNK_SIZE; lx++) {
             for (int ly = World.MIN_Y; ly <= World.MAX_Y; ly++) {
@@ -135,6 +136,16 @@ public final class ChunkMesher {
 
         fb.flip();
         return new MeshData(fb, verts);
+    }
+
+    /** Allocates a bounded native-order direct buffer without int-overflowing byte sizes. */
+    private static FloatBuffer allocateMeshBuffer(long floatCount) {
+        if (floatCount < 0L || floatCount > MAX_MESH_BYTES / 4L) {
+            throw new IllegalStateException("Chunk mesh exceeds " + MAX_MESH_BYTES + " bytes");
+        }
+        int capacity = (int) floatCount;
+        return ByteBuffer.allocateDirect(Math.max(1, capacity) * 4)
+                .order(ByteOrder.nativeOrder()).asFloatBuffer();
     }
 
     /** Air and bushes do not hide the faces next to them. */
@@ -176,9 +187,8 @@ public final class ChunkMesher {
             }
         }
 
-        int floats = faceCount * 6 * FLOATS_PER_VERTEX;
-        FloatBuffer fb = ByteBuffer.allocateDirect(Math.max(1, floats) * 4)
-                .order(ByteOrder.nativeOrder()).asFloatBuffer();
+        long floatCount = (long) faceCount * 6L * FLOATS_PER_VERTEX;
+        FloatBuffer fb = allocateMeshBuffer(floatCount);
 
         // Second pass emits directly into the final buffer.
         for (int lx = 0; lx < World.CHUNK_SIZE; lx++) {
