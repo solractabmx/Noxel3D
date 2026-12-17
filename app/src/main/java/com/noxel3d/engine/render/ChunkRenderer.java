@@ -192,20 +192,12 @@ public final class ChunkRenderer {
 
         final long revision = meshRevisions.getOrDefault(key, 0L);
         final int[] hiddenSnapshot = hidden == null ? null : hidden.clone();
-        final ChunkMesher.Snapshot snapshot;
-        try {
-            // This is the only world read performed for this mesh job.
-            snapshot = ChunkMesher.snapshot(world, cx, cz);
-        } catch (RuntimeException error) {
-            pendingMeshes.remove(key);
-            dirtyMeshes.add(key);
-            android.util.Log.e("SolraCraft", "Chunk snapshot failed: " + cx + "," + cz, error);
-            return false;
-        }
 
         try {
             workers.execute(() -> {
                 try {
+                    // Snapshot copying is synchronized with edits and chunk unloading.
+                    ChunkMesher.Snapshot snapshot = ChunkMesher.snapshot(world, cx, cz);
                     MeshData solid = ChunkMesher.build(snapshot, cx, cz, hiddenSnapshot);
                     MeshData water = ChunkMesher.buildWater(snapshot, cx, cz);
                     if (!shutDown && !Thread.currentThread().isInterrupted()) {
