@@ -252,19 +252,10 @@ public final class ChunkMesher {
         if (ownA == neighborA) return;
         if (ownA < neighborA) return;
 
-        float ax = alongX ? planeX : planeX;
-        float az = alongX ? planeZ : planeZ;
+        float ax = planeX;
+        float az = planeZ;
         float bx = alongX ? planeX + 1f : planeX;
         float bz = alongX ? planeZ : planeZ + 1f;
-        // For X-aligned edges the endpoints advance along X; for Z-aligned edges
-        // they advance along Z. The plane coordinates are already the chunk edge.
-        if (alongX) {
-            ax = planeX; az = planeZ;
-            bx = planeX + 1f; bz = planeZ;
-        } else {
-            ax = planeX; az = planeZ;
-            bx = planeX; bz = planeZ + 1f;
-        }
 
         int lowA = neighborA, lowB = neighborB;
         int highA = ownA, highB = ownB;
