@@ -245,6 +245,7 @@ public final class ChunkRenderer {
             meshRevisions.put(key, currentRevision);
         }
         final long revision = currentRevision;
+        final int radiusSnapshot = renderRadius;
         final int[] hiddenSnapshot = hidden == null ? null : hidden.clone();
 
         try {
@@ -272,7 +273,7 @@ public final class ChunkRenderer {
                                 if (dx == 0 && dz == 0) continue;
                                 int neighborRing = Math.max(Math.abs(cx + dx - playerCx),
                                         Math.abs(cz + dz - playerCz));
-                                neighborLevels[index] = requestedLodLevel(neighborRing, renderRadius);
+                                neighborLevels[index] = requestedLodLevel(neighborRing, radiusSnapshot);
                                 neighborEligible[index] = ChunkMesher.isSafeForLodBoundary(
                                         neighborhood.neighbor(dx, dz), dx, dz);
                                 index++;
