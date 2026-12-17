@@ -5,7 +5,8 @@
 - Etapa 1 (separación visual sin pérdida): implementada en la rama de trabajo; pendiente de compilación y prueba en dispositivo.
 - Etapa 2 (elegibilidad conservadora): clasificador inicial implementado; aún no conectado a selección de malla ni probado en dispositivo.
 - Etapa 3 (prototipo de superficie y bordes): `buildSurfaceLod()` genera mallas CPU de paso 2 (LOD1) y paso 4 (LOD2), conserva una banda perimetral a resolución completa y construye paredes laterales conservadoras frente a vecinos más bajos. No se publica en GPU ni sustituye la malla normal.
-- Etapa 4 (transiciones generales y selección LOD): pendiente; los perfiles de borde no planos se rechazan y todos los chunks siguen en LOD0.
+- Etapa 4 (coordinación de vecindario): compuerta conservadora implementada en `LodCoordinator`; exige que los ocho vecinos estén elegibles y soliciten el mismo nivel. Todavía no está conectada al renderer.
+- La selección y publicación real de LOD siguen pendientes; todos los chunks continúan dibujándose en LOD0.
 - El LOD todavía no está activo y no cambia el formato de mundos, las partidas guardadas ni el protocolo LAN.
 
 ## Hallazgos de la inspección
@@ -66,7 +67,14 @@ Los bloques cúbicos personalizados de mods se consideran contenido especial por
 - Las cuatro esquinas validan las dos columnas laterales y la columna diagonal. Si no coinciden en altura, se rechaza el LOD para evitar un cierre ambiguo.
 - Las columnas vecinas deben ser naturales, continuas y sin bloques especiales. El renderer todavía no consume estas mallas: LOD0 sigue activo.
 
-### Etapa 4 — Objetos y selección adaptativa
+### Etapa 4 — Coordinación de niveles (compuerta inicial implementada)
+
+- `LodCoordinator.resolveLevel()` acepta LOD1 o LOD2 únicamente si los ocho vecinos también solicitan exactamente ese nivel y todos pasaron la validación de superficie.
+- Si falta un arreglo, su tamaño no es ocho, un vecino no es elegible o los niveles difieren, devuelve LOD0.
+- LOD0 no requiere elegibilidad de vecinos y funciona como fallback universal.
+- La clase es determinista y no toca mundo, guardado, LAN ni OpenGL. Aún falta conectarla a la captura de snapshots, a la selección por distancia y al renderer; por tanto, no activa LOD visual.
+
+### Etapa 5 — Objetos y selección adaptativa
 
 - Definir niveles de detalle independientes para objetos.
 - No retirar árboles, hojas ni vegetación solo porque el terreno use un LOD inferior.
@@ -91,6 +99,7 @@ Los bloques cúbicos personalizados de mods se consideran contenido especial por
 - `world/MeshData.java`
 - `engine/render/ChunkMesh.java`
 - `engine/render/ChunkRenderer.java`
+- `world/LodCoordinator.java`
 - Posteriormente, metadatos de clasificación visual en el registro de contenido y documentación para mods.
 
 No se deben modificar `WorldSave`, el formato de guardado ni el protocolo de red para implementar LOD.
