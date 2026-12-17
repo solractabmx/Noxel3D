@@ -38,6 +38,9 @@
     <string name="fly_speed">FLY SPEED</string>
     <string name="slow">Slow</string>
     <string name="fast">Fast</string>
+    <string name="render_distance">RENDER DISTANCE</string>
+    <string name="near">Near</string>
+    <string name="far">Far</string>
     <string name="fps_counter">FPS COUNTER</string>
     <string name="on">On</string>
     <string name="off">Off</string>
