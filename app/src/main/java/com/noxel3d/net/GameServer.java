@@ -213,6 +213,7 @@ public final class GameServer {
 
                 if (in.readByte() != Protocol.C_HELLO) return;
                 String name = in.readUTF();
+                if (in.readInt() != Protocol.VERSION) return;
                 socket.setSoTimeout(0);
                 if (name.length() > 24) name = name.substring(0, 24);
 
