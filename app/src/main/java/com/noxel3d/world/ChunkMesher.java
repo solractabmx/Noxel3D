@@ -99,6 +99,94 @@ public final class ChunkMesher {
         return true;
     }
 
+    /**
+     * Builds a coarse top-surface prototype for an already eligible chunk.
+     * step=2 is LOD1; step=4 is LOD2. The mesh is CPU-only and is NOT yet
+     * selected by ChunkRenderer: border stitching and side-wall transitions
+     * must be implemented before it can safely replace the full chunk mesh.
+     */
+    public static MeshData buildSurfaceLod(Snapshot snapshot, int cx, int cz, int step) {
+        if (snapshot == null) throw new IllegalArgumentException("Snapshot is required");
+        if (step != 2 && step != 4) throw new IllegalArgumentException("LOD step must be 2 or 4");
+
+        final int points = World.CHUNK_SIZE + 1;
+        int[][] heights = new int[points][points];
+        byte[][] tops = new byte[points][points];
+        for (int x = 0; x < points; x++) {
+            for (int z = 0; z < points; z++) {
+                int topY = World.MAX_Y;
+                while (topY >= World.MIN_Y) {
+                    byte block = snapshot.get(cx * World.CHUNK_SIZE + x, topY,
+                            cz * World.CHUNK_SIZE + z);
+                    if (block != BlockType.AIR) break;
+                    topY--;
+                }
+                if (topY < World.MIN_Y) {
+                    throw new IllegalStateException("LOD surface sample is missing");
+                }
+                byte top = snapshot.get(cx * World.CHUNK_SIZE + x, topY,
+                        cz * World.CHUNK_SIZE + z);
+                if (top != BlockType.GRASS && top != BlockType.DIRT) {
+                    throw new IllegalStateException("LOD surface sample is not natural terrain");
+                }
+                heights[x][z] = topY + 1;
+                tops[x][z] = top;
+            }
+        }
+
+        int cells = ((World.CHUNK_SIZE + step - 1) / step);
+        int vertices = Math.multiplyExact(Math.multiplyExact(cells, cells), 6);
+        FloatBuffer fb = allocateMeshBuffer((long) vertices * FLOATS_PER_VERTEX);
+        int originX = cx * World.CHUNK_SIZE;
+        int originZ = cz * World.CHUNK_SIZE;
+
+        for (int x = 0; x < World.CHUNK_SIZE; x += step) {
+            int x1 = Math.min(World.CHUNK_SIZE, x + step);
+            for (int z = 0; z < World.CHUNK_SIZE; z += step) {
+                int z1 = Math.min(World.CHUNK_SIZE, z + step);
+                float[] p00 = {originX + x, heights[x][z], originZ + z};
+                float[] p01 = {originX + x, heights[x][z1], originZ + z1};
+                float[] p11 = {originX + x1, heights[x1][z1], originZ + z1};
+                float[] p10 = {originX + x1, heights[x1][z], originZ + z};
+
+                emitSurfaceTriangle(fb, p00, p01, p11,
+                        tops[x][z], tops[x][z1], tops[x1][z1], x, z, x1, z1);
+                emitSurfaceTriangle(fb, p00, p11, p10,
+                        tops[x][z], tops[x1][z1], tops[x1][z], x, z, x1, z1);
+            }
+        }
+        fb.flip();
+        return new MeshData(fb, vertices);
+    }
+
+    private static void emitSurfaceTriangle(FloatBuffer fb, float[] a, float[] b, float[] c,
+                                            byte blockA, byte blockB, byte blockC,
+                                            int x0, int z0, int x1, int z1) {
+        float abx = b[0] - a[0], aby = b[1] - a[1], abz = b[2] - a[2];
+        float acx = c[0] - a[0], acy = c[1] - a[1], acz = c[2] - a[2];
+        float nx = aby * acz - abz * acy;
+        float ny = abz * acx - abx * acz;
+        float nz = abx * acy - aby * acx;
+        float length = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+        if (length < 0.000001f) {
+            nx = 0f; ny = 1f; nz = 0f;
+        } else {
+            nx /= length; ny /= length; nz /= length;
+        }
+        emitSurfaceVertex(fb, a, nx, ny, nz, blockA, a[0], a[2]);
+        emitSurfaceVertex(fb, b, nx, ny, nz, blockB, b[0], b[2]);
+        emitSurfaceVertex(fb, c, nx, ny, nz, blockC, c[0], c[2]);
+    }
+
+    private static void emitSurfaceVertex(FloatBuffer fb, float[] p, float nx, float ny, float nz,
+                                          byte block, float u, float v) {
+        int tile = BlockType.tileFor(block, 2);
+        fb.put(p[0]).put(p[1]).put(p[2]);
+        fb.put(nx).put(ny).put(nz);
+        fb.put(u).put(v);
+        fb.put(tile * (1f / BlockType.ATLAS_TILES));
+    }
+
     /** hidden may be null. */
     public static MeshData build(World world, int cx, int cz, int[] hidden) {
         return build(snapshot(world, cx, cz), cx, cz, hidden);
