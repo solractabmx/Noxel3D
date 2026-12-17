@@ -31,6 +31,7 @@ public final class InventoryModel {
 
     /** Creative: sets a palette block in a hotbar slot. */
     public synchronized void setPalette(int slot, byte type) {
+        if (slot < 0 || slot >= HOTBAR) return;
         types[slot] = type;
         counts[slot] = 1;
         wear[slot] = 0;
@@ -146,9 +147,17 @@ public final class InventoryModel {
 
     /** Writes one slot directly. Used for picking up and placing stacks. */
     public synchronized void setSlot(int i, byte type, int count) {
-        if (types[i] != type || count == 0) wear[i] = count > 0 ? BlockType.durability(type) : 0;
-        types[i] = type;
-        counts[i] = count;
+        if (i < 0 || i >= SLOTS) return;
+        int safeCount = Math.max(0, Math.min(MAX_STACK, count));
+        if (safeCount == 0) {
+            types[i] = 0;
+            counts[i] = 0;
+            wear[i] = 0;
+        } else {
+            if (types[i] != type || counts[i] == 0) wear[i] = BlockType.durability(type);
+            types[i] = type;
+            counts[i] = BlockType.durability(type) > 0 ? 1 : safeCount;
+        }
         version++;
     }
 
