@@ -1,5 +1,6 @@
 package com.noxel3d;
 
+import com.solractabmx.craft.R;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
