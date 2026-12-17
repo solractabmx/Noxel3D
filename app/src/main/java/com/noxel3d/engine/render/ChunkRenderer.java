@@ -18,6 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Streams terrain and builds CPU meshes asynchronously. World mutations and OpenGL
@@ -63,6 +64,11 @@ public final class ChunkRenderer {
     private final Map<Long, Long> meshRevisions = new HashMap<>();
     private long nextMeshRevision;
     private volatile boolean shutDown;
+    private final AtomicLong meshBuildNanos = new AtomicLong();
+    private final AtomicLong meshBuildSamples = new AtomicLong();
+    private final AtomicLong staleMeshResults = new AtomicLong();
+    private final AtomicLong lodFallbacks = new AtomicLong();
+    private volatile String performanceSnapshot = "Performance monitor warming up...";
 
     private static final class MeshResult {
         final int cx, cz;
@@ -127,6 +133,8 @@ public final class ChunkRenderer {
         dirtyMeshes.add(key);
     }
 
+    public String performanceSnapshot() { return performanceSnapshot; }
+
     public void update(int playerCx, int playerCz) {
         if (shutDown) return;
 
@@ -153,6 +161,7 @@ public final class ChunkRenderer {
         }
 
         world.unloadOutside(playerCx, playerCz, renderRadius + UNLOAD_MARGIN + 1);
+        publishPerformanceSnapshot();
     }
 
     /** Requests terrain generation in distance order, including the border needed by meshing. */
@@ -251,6 +260,7 @@ public final class ChunkRenderer {
 
         try {
             workers.execute(() -> {
+                long buildStarted = System.nanoTime();
                 try {
                     // For coarse LOD, capture all nine chunks atomically so the center,
                     // edge profiles and diagonal corners describe the same world revision.
@@ -298,6 +308,11 @@ public final class ChunkRenderer {
                     }
                     MeshData objects = parts.objects;
                     MeshData water = ChunkMesher.buildWater(snapshot, cx, cz);
+                    meshBuildNanos.addAndGet(System.nanoTime() - buildStarted);
+                    meshBuildSamples.incrementAndGet();
+                    if (requestedLevel > LodCoordinator.LOD0 && resolvedLod == LodCoordinator.LOD0) {
+                        lodFallbacks.incrementAndGet();
+                    }
                     if (!shutDown && !Thread.currentThread().isInterrupted()) {
                         if (!completedMeshes.offer(new MeshResult(cx, cz, revision,
                                 requestedLevel, resolvedLod, solid, objects, water))) {
@@ -345,6 +360,7 @@ public final class ChunkRenderer {
             long currentRevision = meshRevisions.getOrDefault(key, -1L);
 
             if (result.revision != currentRevision) {
+                staleMeshResults.incrementAndGet();
                 pendingMeshes.remove(key);
                 if (dx <= keepRadius && dz <= keepRadius) dirtyMeshes.add(key);
                 else dirtyMeshes.remove(key);
@@ -375,6 +391,29 @@ public final class ChunkRenderer {
             dirtyMeshes.remove(key);
             uploaded++;
         }
+    }
+
+    private void publishPerformanceSnapshot() {
+        int lod0 = 0, lod1 = 0, lod2 = 0, vertices = 0;
+        long gpuBytes = 0L;
+        for (ChunkMesh mesh : meshes.values()) {
+            if (mesh.lodLevel == 0) lod0++;
+            else if (mesh.lodLevel == 1) lod1++;
+            else if (mesh.lodLevel == 2) lod2++;
+            vertices += mesh.vertexCount();
+            gpuBytes += mesh.gpuBytes();
+            ChunkMesh objects = objectMeshes.get(World.chunkKey(mesh.cx, mesh.cz));
+            if (objects != null) { vertices += objects.vertexCount(); gpuBytes += objects.gpuBytes(); }
+            WaterMesh water = waters.get(World.chunkKey(mesh.cx, mesh.cz));
+            if (water != null) { vertices += water.vertexCount(); gpuBytes += water.gpuBytes(); }
+        }
+        long samples = meshBuildSamples.get();
+        double avgMs = samples == 0 ? 0d : meshBuildNanos.get() / 1_000_000d / samples;
+        performanceSnapshot = String.format(java.util.Locale.US,
+                "SOLRACRAFT PERFORMANCE\nFPS: see counter  |  frame budget: 16.7 ms\nChunks: %d  (LOD0 %d / LOD1 %d / LOD2 %d)\nVertices: %,d\nMesh memory: %.2f MB (GPU buffer estimate)\nPending: chunks %d / meshes %d / results %d\nMesh build average: %.2f ms\nStale results: %d  |  LOD fallbacks: %d\nRender radius: %d chunks",
+                meshes.size(), lod0, lod1, lod2, vertices, gpuBytes / 1048576d,
+                pendingGeneration.size(), pendingMeshes.size(), completedMeshes.size(),
+                avgMs, staleMeshResults.get(), lodFallbacks.get(), renderRadius);
     }
 
     /** Mesh builders need the center and all eight neighboring chunk columns. */
