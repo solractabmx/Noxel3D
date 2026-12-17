@@ -112,23 +112,21 @@ public final class ChunkMesher {
         }
         if (step != 2 && step != 4) throw new IllegalArgumentException("LOD step must be 2 or 4");
 
-        final int points = World.CHUNK_SIZE + 1;
+        final int size = World.CHUNK_SIZE;
+        final int points = size + 1;
         int[][] heights = new int[points][points];
         byte[][] tops = new byte[points][points];
+        int originX = cx * size;
+        int originZ = cz * size;
+
+        // A grid vertex at the far edge belongs to the last column INSIDE this chunk.
+        // Sampling x=16/z=16 directly would accidentally read the neighboring chunk.
         for (int x = 0; x < points; x++) {
             for (int z = 0; z < points; z++) {
-                int topY = World.MAX_Y;
-                while (topY >= World.MIN_Y) {
-                    byte block = snapshot.get(cx * World.CHUNK_SIZE + x, topY,
-                            cz * World.CHUNK_SIZE + z);
-                    if (block != BlockType.AIR) break;
-                    topY--;
-                }
-                if (topY < World.MIN_Y) {
-                    throw new IllegalStateException("LOD surface sample is missing");
-                }
-                byte top = snapshot.get(cx * World.CHUNK_SIZE + x, topY,
-                        cz * World.CHUNK_SIZE + z);
+                int sampleX = originX + Math.min(x, size - 1);
+                int sampleZ = originZ + Math.min(z, size - 1);
+                int topY = findSurfaceY(snapshot, sampleX, sampleZ);
+                byte top = snapshot.get(sampleX, topY, sampleZ);
                 if (top != BlockType.GRASS && top != BlockType.DIRT) {
                     throw new IllegalStateException("LOD surface sample is not natural terrain");
                 }
@@ -137,29 +135,144 @@ public final class ChunkMesher {
             }
         }
 
-        int cells = ((World.CHUNK_SIZE + step - 1) / step);
-        int vertices = Math.multiplyExact(Math.multiplyExact(cells, cells), 6);
-        FloatBuffer fb = allocateMeshBuffer((long) vertices * FLOATS_PER_VERTEX);
-        int originX = cx * World.CHUNK_SIZE;
-        int originZ = cz * World.CHUNK_SIZE;
+        // Keep a full-resolution border band around every chunk edge. Coarse cells
+        // are emitted only in the interior, where their edges align to this band.
+        // The extra capacity also reserves the maximum four sides of transition walls.
+        int maxVertices = size * size * 6 + size * 4 * 6;
+        FloatBuffer fb = allocateMeshBuffer((long) maxVertices * FLOATS_PER_VERTEX);
 
-        for (int x = 0; x < World.CHUNK_SIZE; x += step) {
-            int x1 = Math.min(World.CHUNK_SIZE, x + step);
-            for (int z = 0; z < World.CHUNK_SIZE; z += step) {
-                int z1 = Math.min(World.CHUNK_SIZE, z + step);
-                float[] p00 = {originX + x, heights[x][z], originZ + z};
-                float[] p01 = {originX + x, heights[x][z1], originZ + z1};
-                float[] p11 = {originX + x1, heights[x1][z1], originZ + z1};
-                float[] p10 = {originX + x1, heights[x1][z], originZ + z};
-
-                emitSurfaceTriangle(fb, p00, p01, p11,
-                        tops[x][z], tops[x][z1], tops[x1][z1], x, z, x1, z1);
-                emitSurfaceTriangle(fb, p00, p11, p10,
-                        tops[x][z], tops[x1][z1], tops[x1][z], x, z, x1, z1);
+        for (int x = 0; x < size; x++) {
+            for (int z = 0; z < size; z++) {
+                boolean border = x < step || z < step
+                        || x >= size - step || z >= size - step;
+                if (border) {
+                    emitSurfaceCell(fb, originX, originZ, x, z, x + 1, z + 1,
+                            heights, tops);
+                } else if (x % step == 0 && z % step == 0) {
+                    emitSurfaceCell(fb, originX, originZ, x, z,
+                            Math.min(size - step, x + step),
+                            Math.min(size - step, z + step), heights, tops);
+                }
             }
         }
+
+        // Bridge vertical differences to adjacent chunks. If a segment changes
+        // which side is higher halfway along, refuse LOD for this chunk rather
+        // than emit an ambiguous or potentially cracked transition.
+        emitBoundaryWalls(fb, snapshot, originX, originZ, heights, tops);
         fb.flip();
-        return new MeshData(fb, vertices);
+        return new MeshData(fb, fb.limit() / FLOATS_PER_VERTEX);
+    }
+
+    private static int findSurfaceY(Snapshot snapshot, int x, int z) {
+        for (int y = World.MAX_Y; y >= World.MIN_Y; y--) {
+            if (snapshot.get(x, y, z) != BlockType.AIR) return y;
+        }
+        throw new IllegalStateException("LOD surface sample is missing");
+    }
+
+    private static void emitSurfaceCell(FloatBuffer fb, int originX, int originZ,
+                                        int x0, int z0, int x1, int z1,
+                                        int[][] heights, byte[][] tops) {
+        float[] p00 = {originX + x0, heights[x0][z0], originZ + z0};
+        float[] p01 = {originX + x0, heights[x0][z1], originZ + z1};
+        float[] p11 = {originX + x1, heights[x1][z1], originZ + z1};
+        float[] p10 = {originX + x1, heights[x1][z0], originZ + z0};
+
+        emitSurfaceTriangle(fb, p00, p01, p11,
+                tops[x0][z0], tops[x0][z1], tops[x1][z1], x0, z0, x1, z1);
+        emitSurfaceTriangle(fb, p00, p11, p10,
+                tops[x0][z0], tops[x1][z1], tops[x1][z0], x0, z0, x1, z1);
+    }
+
+    private static void emitBoundaryWalls(FloatBuffer fb, Snapshot snapshot,
+                                          int originX, int originZ,
+                                          int[][] heights, byte[][] tops) {
+        int size = World.CHUNK_SIZE;
+        for (int i = 0; i < size; i++) {
+            // West (-X), neighboring column x = originX - 1.
+            emitBoundaryWall(fb, snapshot, originX, originZ, 1,
+                    originX - 1, originZ + i, originX - 1, originZ + Math.min(i + 1, size - 1),
+                    heights[0][i], heights[0][i + 1],
+                    tops[0][i], tops[0][i + 1], false);
+            // East (+X), neighboring column x = originX + size.
+            emitBoundaryWall(fb, snapshot, originX + size, originZ, 0,
+                    originX + size, originZ + i, originX + size, originZ + Math.min(i + 1, size - 1),
+                    heights[size][i], heights[size][i + 1],
+                    tops[size][i], tops[size][i + 1], false);
+            // North (-Z), neighboring column z = originZ - 1.
+            emitBoundaryWall(fb, snapshot, originX, originZ, 5,
+                    originX + i, originZ - 1, originX + Math.min(i + 1, size - 1), originZ - 1,
+                    heights[i][0], heights[i + 1][0],
+                    tops[i][0], tops[i + 1][0], true);
+            // South (+Z), neighboring column z = originZ + size.
+            emitBoundaryWall(fb, snapshot, originX, originZ + size, 4,
+                    originX + i, originZ + size, originX + Math.min(i + 1, size - 1), originZ + size,
+                    heights[i][size], heights[i + 1][size],
+                    tops[i][size], tops[i + 1][size], true);
+        }
+    }
+
+    private static void emitBoundaryWall(FloatBuffer fb, Snapshot snapshot,
+                                         int planeX, int planeZ, int face,
+                                         int neighborAX, int neighborAZ,
+                                         int neighborBX, int neighborBZ,
+                                         int ownA, int ownB, byte blockA, byte blockB,
+                                         boolean alongX) {
+        int neighborA = findSurfaceY(snapshot, neighborAX, neighborAZ) + 1;
+        int neighborB = findSurfaceY(snapshot, neighborBX, neighborBZ) + 1;
+        boolean higherA = ownA > neighborA;
+        boolean higherB = ownB > neighborB;
+        if (!higherA && !higherB) return;
+        if (!higherA || !higherB) {
+            throw new IllegalStateException("LOD boundary height changes direction; keep chunk at LOD0");
+        }
+
+        float ax = alongX ? planeX : planeX;
+        float az = alongX ? planeZ : planeZ;
+        float bx = alongX ? planeX + 1f : planeX;
+        float bz = alongX ? planeZ : planeZ + 1f;
+        // For X-aligned edges the endpoints advance along X; for Z-aligned edges
+        // they advance along Z. The plane coordinates are already the chunk edge.
+        if (alongX) {
+            ax = planeX; az = planeZ;
+            bx = planeX + 1f; bz = planeZ;
+        } else {
+            ax = planeX; az = planeZ;
+            bx = planeX; bz = planeZ + 1f;
+        }
+
+        int lowA = neighborA, lowB = neighborB;
+        int highA = ownA, highB = ownB;
+        float[] v0 = {ax, lowA, az};
+        float[] v1 = {ax, highA, az};
+        float[] v2 = {bx, highB, bz};
+        float[] v3 = {bx, lowB, bz};
+        if (face == 1 || face == 5) {
+            emitWallVertex(fb, v0, face, blockA, 0f, 1f);
+            emitWallVertex(fb, v3, face, blockB, 1f, 1f);
+            emitWallVertex(fb, v2, face, blockB, 1f, 0f);
+            emitWallVertex(fb, v0, face, blockA, 0f, 1f);
+            emitWallVertex(fb, v2, face, blockB, 1f, 0f);
+            emitWallVertex(fb, v1, face, blockA, 0f, 0f);
+        } else {
+            emitWallVertex(fb, v0, face, blockA, 0f, 1f);
+            emitWallVertex(fb, v1, face, blockA, 0f, 0f);
+            emitWallVertex(fb, v2, face, blockB, 1f, 0f);
+            emitWallVertex(fb, v0, face, blockA, 0f, 1f);
+            emitWallVertex(fb, v2, face, blockB, 1f, 0f);
+            emitWallVertex(fb, v3, face, blockB, 1f, 1f);
+        }
+    }
+
+    private static void emitWallVertex(FloatBuffer fb, float[] p, int face,
+                                       byte block, float u, float v) {
+        int[] normal = NORMALS[face];
+        int tile = BlockType.tileFor(block, face);
+        fb.put(p[0]).put(p[1]).put(p[2]);
+        fb.put(normal[0]).put(normal[1]).put(normal[2]);
+        fb.put(u).put(v);
+        fb.put(tile * (1f / BlockType.ATLAS_TILES));
     }
 
     private static void emitSurfaceTriangle(FloatBuffer fb, float[] a, float[] b, float[] c,
