@@ -241,14 +241,14 @@ public final class WalkPhysics {
         int fx = (int) Math.floor(x);
         int fz = (int) Math.floor(z);
         int by = (int) Math.floor(y + 0.9f);
-        return BlockType.isFluid(world.get(fx, by, fz));
+        return BlockType.isFluid(world.getLoaded(fx, by, fz));
     }
 
     private boolean inBush(World world) {
         int fx = (int) Math.floor(x);
         int fy = (int) Math.floor(y);
         int fz = (int) Math.floor(z);
-        return BlockType.slowsWalk(world.get(fx, fy, fz)) || BlockType.slowsWalk(world.get(fx, fy + 1, fz));
+        return BlockType.slowsWalk(world.getLoaded(fx, fy, fz)) || BlockType.slowsWalk(world.getLoaded(fx, fy + 1, fz));
     }
 
     /** Bushes and water are walked through; only solid cubes stop the player. */
