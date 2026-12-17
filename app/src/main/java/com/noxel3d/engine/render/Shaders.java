@@ -14,13 +14,10 @@ public final class Shaders {
             "layout(location=2) in vec2 aUv;\n" +
             "layout(location=3) in float aTileU;\n" +
             "uniform mat4 uMvp;\n" +
-            "out vec2 vLocalUv;\n" +
-            "out float vTileU;\n" +
+            "out highp vec2 vLocalUv;\n" +
+            "out highp float vTileU;\n" +
             "out float vDist;\n" +
             "out vec3 vNormal;\n" +
-            "const float TILE_W = " + (1.0 / BlockType.ATLAS_TILES) + ";\n" +
-            "const float INSET_U = 0.5 / " + TextureAtlas.WIDTH + ".0;\n" +
-            "const float INSET_V = 0.5 / 16.0;\n" +
             "void main() {\n" +
             "  gl_Position = uMvp * vec4(aPos, 1.0);\n" +
             "  vDist = gl_Position.w;\n" +
@@ -32,8 +29,8 @@ public final class Shaders {
     public static final String FRAGMENT =
             "#version 300 es\n" +
             "precision mediump float;\n" +
-            "in vec2 vLocalUv;\n" +
-            "in float vTileU;\n" +
+            "in highp vec2 vLocalUv;\n" +
+            "in highp float vTileU;\n" +
             "in float vDist;\n" +
             "uniform vec3 uSky;\n" +
             "uniform vec2 uFogRange;\n" +
