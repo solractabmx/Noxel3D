@@ -52,6 +52,8 @@ public final class ChunkRenderer {
 
     // These collections are accessed only from the GL thread.
     private final Set<Long> dirtyMeshes = ConcurrentHashMap.newKeySet();
+    /** Chunks whose mesh exceeds the direct-buffer safety ceiling; retried only after an edit. */
+    private final Set<Long> oversizedMeshes = ConcurrentHashMap.newKeySet();
     private final Map<Long, Long> meshRevisions = new HashMap<>();
     private long nextMeshRevision;
     private volatile boolean shutDown;
@@ -97,6 +99,7 @@ public final class ChunkRenderer {
 
     private void markDirty(int cx, int cz) {
         long key = World.chunkKey(cx, cz);
+        oversizedMeshes.remove(key);
         meshRevisions.put(key, ++nextMeshRevision);
         dirtyMeshes.add(key);
     }
@@ -119,6 +122,7 @@ public final class ChunkRenderer {
                 removeWater(mesh.cx, mesh.cz);
                 long key = World.chunkKey(mesh.cx, mesh.cz);
                 dirtyMeshes.remove(key);
+                oversizedMeshes.remove(key);
                 meshRevisions.remove(key);
             }
         }
@@ -185,7 +189,8 @@ public final class ChunkRenderer {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) continue;
                     int cx = playerCx + dx, cz = playerCz + dz;
                     long key = World.chunkKey(cx, cz);
-                    if (!world.hasChunk(cx, cz) || !hasMeshingNeighborhood(cx, cz)) continue;
+                    if (!world.hasChunk(cx, cz) || !hasMeshingNeighborhood(cx, cz)
+                            || oversizedMeshes.contains(key)) continue;
                     if (meshes.containsKey(key) && !dirtyMeshes.contains(key)) continue;
                     if (requestMesh(cx, cz)) requested++;
                 }
@@ -222,8 +227,16 @@ public final class ChunkRenderer {
                     }
                 } catch (RuntimeException error) {
                     pendingMeshes.remove(key);
-                    dirtyMeshes.add(key);
-                    android.util.Log.e("SolraCraft", "Chunk meshing failed: " + cx + "," + cz, error);
+                    if (error instanceof IllegalStateException
+                            && error.getMessage() != null
+                            && error.getMessage().startsWith("Chunk mesh exceeds ")) {
+                        oversizedMeshes.add(key);
+                        dirtyMeshes.remove(key);
+                        android.util.Log.w("SolraCraft", "Chunk mesh skipped because it exceeds the memory limit: " + cx + "," + cz);
+                    } else {
+                        dirtyMeshes.add(key);
+                        android.util.Log.e("SolraCraft", "Chunk meshing failed: " + cx + "," + cz, error);
+                    }
                 }
             });
             dirtyMeshes.remove(key);
@@ -340,6 +353,7 @@ public final class ChunkRenderer {
         pendingGeneration.clear();
         pendingMeshes.clear();
         dirtyMeshes.clear();
+        oversizedMeshes.clear();
     }
 
     /** Backward-compatible final release. Do not use for EGL context recreation. */
