@@ -1264,7 +1264,8 @@ public class GameActivity extends Activity {
         final byte[] types = savedTypes;
         final int[] counts = savedCounts;
         final int[] wear = savedWear;
-        final java.util.List<float[]> drops = renderer != null ? renderer.dropSnapshot() : new java.util.ArrayList<>();
+        final java.util.List<float[]> drops = renderer != null ? renderer.dropSnapshot()
+                : loadedData != null ? loadedData.drops : new java.util.ArrayList<>();
         final WorldSave sv = save;
         Runnable write = () -> {
             try {
