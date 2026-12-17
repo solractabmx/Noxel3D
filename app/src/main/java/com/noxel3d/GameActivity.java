@@ -1323,6 +1323,7 @@ public class GameActivity extends Activity {
         saveProgress(true);
         saveExecutor.shutdown();
         if (renderer != null) renderer.shutdown();
+        com.noxel3d.audio.SoundPlayer.release();
         if (session != null) session.close();
         if (beacon != null) beacon.stop();
     }
