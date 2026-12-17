@@ -116,6 +116,11 @@ public final class WorldSave {
     private static void validateForWrite(Map<Long, Byte> edits, byte[] types, int[] counts,
                                          int[] wear, List<float[]> drops) throws IOException {
         if (edits == null || edits.size() > MAX_EDITS) throw new IOException("Invalid block edit count");
+        for (Long key : edits.keySet()) {
+            if (key == null || World.keyY(key) < World.MIN_Y || World.keyY(key) > World.MAX_Y) {
+                throw new IOException("Invalid block edit coordinate");
+            }
+        }
         if (types == null || counts == null || wear == null
                 || types.length != InventoryModel.SLOTS
                 || counts.length != InventoryModel.SLOTS
@@ -123,7 +128,7 @@ public final class WorldSave {
             throw new IOException("Invalid inventory data");
         }
         for (int i = 0; i < counts.length; i++) {
-            if (counts[i] < 0 || counts[i] > InventoryModel.MAX_STACK || wear[i] < 0) {
+            if (counts[i] < 0 || counts[i] > InventoryModel.MAX_STACK || wear[i] < 0 || wear[i] > 100_000) {
                 throw new IOException("Invalid inventory slot " + i);
             }
         }
