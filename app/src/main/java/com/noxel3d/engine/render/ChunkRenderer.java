@@ -3,6 +3,7 @@ package com.noxel3d.engine.render;
 import com.noxel3d.world.Chunk;
 import com.noxel3d.world.ChunkMesher;
 import com.noxel3d.world.MeshData;
+import com.noxel3d.world.MeshParts;
 import com.noxel3d.world.World;
 
 import java.util.ArrayList;
@@ -35,6 +36,7 @@ public final class ChunkRenderer {
 
     private final World world;
     private final Map<Long, ChunkMesh> meshes = new HashMap<>();
+    private final Map<Long, ChunkMesh> objectMeshes = new HashMap<>();
     private final Map<Long, WaterMesh> waters = new HashMap<>();
     private int[] hidden;
 
@@ -61,13 +63,14 @@ public final class ChunkRenderer {
     private static final class MeshResult {
         final int cx, cz;
         final long revision;
-        final MeshData solid, water;
+        final MeshData solid, objects, water;
 
-        MeshResult(int cx, int cz, long revision, MeshData solid, MeshData water) {
+        MeshResult(int cx, int cz, long revision, MeshData solid, MeshData objects, MeshData water) {
             this.cx = cx;
             this.cz = cz;
             this.revision = revision;
             this.solid = solid;
+            this.objects = objects;
             this.water = water;
         }
     }
@@ -126,6 +129,7 @@ public final class ChunkRenderer {
                 mesh.delete();
                 it.remove();
                 removeWater(mesh.cx, mesh.cz);
+                removeObjectMesh(mesh.cx, mesh.cz);
                 long key = World.chunkKey(mesh.cx, mesh.cz);
                 dirtyMeshes.remove(key);
                 oversizedMeshes.remove(key);
@@ -221,10 +225,12 @@ public final class ChunkRenderer {
                 try {
                     // Snapshot copying is synchronized with edits and chunk unloading.
                     ChunkMesher.Snapshot snapshot = ChunkMesher.snapshot(world, cx, cz);
-                    MeshData solid = ChunkMesher.build(snapshot, cx, cz, hiddenSnapshot);
+                    MeshParts parts = ChunkMesher.buildSeparated(snapshot, cx, cz, hiddenSnapshot);
+                    MeshData solid = parts.terrain;
+                    MeshData objects = parts.objects;
                     MeshData water = ChunkMesher.buildWater(snapshot, cx, cz);
                     if (!shutDown && !Thread.currentThread().isInterrupted()) {
-                        if (!completedMeshes.offer(new MeshResult(cx, cz, revision, solid, water))) {
+                        if (!completedMeshes.offer(new MeshResult(cx, cz, revision, solid, objects, water))) {
                         pendingMeshes.remove(key);
                         dirtyMeshes.add(key);
                     }
@@ -281,10 +287,13 @@ public final class ChunkRenderer {
             }
 
             ChunkMesh newSolid = new ChunkMesh(result.solid, result.cx, result.cz);
+            ChunkMesh newObjects = new ChunkMesh(result.objects, result.cx, result.cz);
             WaterMesh newWater = new WaterMesh(result.water, result.cx, result.cz);
             ChunkMesh oldSolid = meshes.put(key, newSolid);
+            ChunkMesh oldObjects = objectMeshes.put(key, newObjects);
             WaterMesh oldWater = waters.put(key, newWater);
             if (oldSolid != null) oldSolid.delete();
+            if (oldObjects != null) oldObjects.delete();
             if (oldWater != null) oldWater.delete();
             pendingMeshes.remove(key);
             dirtyMeshes.remove(key);
@@ -312,7 +321,14 @@ public final class ChunkRenderer {
                 if (dot < BEHIND_LIMIT) continue;
             }
             mesh.draw();
+            ChunkMesh objects = objectMeshes.get(World.chunkKey(mesh.cx, mesh.cz));
+            if (objects != null) objects.draw();
         }
+    }
+
+    private void removeObjectMesh(int cx, int cz) {
+        ChunkMesh objects = objectMeshes.remove(World.chunkKey(cx, cz));
+        if (objects != null) objects.delete();
     }
 
     private void removeWater(int cx, int cz) {
@@ -357,6 +373,7 @@ public final class ChunkRenderer {
     /** Called when EGL replaces the context: old GPU handles are invalid, workers remain alive. */
     public void onContextLost() {
         meshes.clear();
+        objectMeshes.clear();
         waters.clear();
         waterDrawOrder.clear();
     }
