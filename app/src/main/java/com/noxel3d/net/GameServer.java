@@ -66,12 +66,17 @@ public final class GameServer {
                     s.close();
                     continue;
                 }
-                s.setTcpNoDelay(true);
-                // Prevent idle peers from occupying all connection slots before handshaking.
-                s.setSoTimeout(10_000);
-                Thread t = new Thread(new ClientConn(s), "noxel-client");
-                t.setDaemon(true);
-                t.start();
+                try {
+                    s.setTcpNoDelay(true);
+                    // Prevent idle peers from occupying all connection slots before handshaking.
+                    s.setSoTimeout(10_000);
+                    Thread t = new Thread(new ClientConn(s), "noxel-client");
+                    t.setDaemon(true);
+                    t.start();
+                } catch (IOException setupError) {
+                    activeConnections.decrementAndGet();
+                    try { s.close(); } catch (IOException ignored) { }
+                }
             } catch (IOException e) {
                 if (!running) break;
             }
