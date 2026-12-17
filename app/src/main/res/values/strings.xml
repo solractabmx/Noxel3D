@@ -112,4 +112,10 @@
     <string name="died">Has muerto. Reaparecerás en el origen y perderás tus objetos.</string>
     <string name="terrain_flat_type">Terreno</string>
     <string name="flat_type">Plano</string>
+    <string name="mods">MODS</string>
+    <string name="resume">Continuar</string>
+    <string name="mod_count">%1$d bloques y objetos de mods en uso</string>
+    <string name="facing">Dirección</string>
+    <string name="survival">SUPERVIVENCIA</string>
+    <string name="lan_label">LAN</string>
 </resources>
