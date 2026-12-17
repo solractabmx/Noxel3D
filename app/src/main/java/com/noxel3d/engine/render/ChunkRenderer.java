@@ -50,7 +50,7 @@ public final class ChunkRenderer {
     // These collections are accessed only from the GL thread.
     private final Set<Long> dirtyMeshes = ConcurrentHashMap.newKeySet();
     private final Map<Long, Long> meshRevisions = new HashMap<>();
-    private boolean shutDown;
+    private volatile boolean shutDown;
 
     private static final class MeshResult {
         final int cx, cz;
@@ -141,7 +141,10 @@ public final class ChunkRenderer {
         try {
             workers.execute(() -> {
                 try {
-                    generatedChunks.add(world.generateChunkData(cx, cz));
+                    Chunk generated = world.generateChunkData(cx, cz);
+                    if (!shutDown && !Thread.currentThread().isInterrupted()) {
+                        generatedChunks.add(generated);
+                    }
                 } catch (RuntimeException error) {
                     pendingGeneration.remove(key);
                     android.util.Log.e("SolraCraft", "Chunk generation failed: " + cx + "," + cz, error);
@@ -205,7 +208,11 @@ public final class ChunkRenderer {
                 try {
                     MeshData solid = ChunkMesher.build(snapshot, cx, cz, hiddenSnapshot);
                     MeshData water = ChunkMesher.buildWater(snapshot, cx, cz);
-                    completedMeshes.add(new MeshResult(cx, cz, revision, solid, water));
+                    if (!shutDown && !Thread.currentThread().isInterrupted()) {
+                        completedMeshes.add(new MeshResult(cx, cz, revision, solid, water));
+                    } else {
+                        pendingMeshes.remove(key);
+                    }
                 } catch (RuntimeException error) {
                     pendingMeshes.remove(key);
                     dirtyMeshes.add(key);
