@@ -67,6 +67,16 @@ public final class SoundPlayer {
         loopStream = 0;
     }
 
+    /** Releases native audio resources when the owning game session is destroyed. */
+    public static synchronized void release() {
+        stopLoop();
+        if (pool != null) {
+            pool.release();
+            pool = null;
+        }
+        IDS.clear();
+    }
+
     private static void playFile(String file, float level) {
         if (pool == null || file == null) return;
         Integer id = IDS.get(file);
