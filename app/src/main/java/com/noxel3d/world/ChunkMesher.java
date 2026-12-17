@@ -168,16 +168,16 @@ public final class ChunkMesher {
             for (int ly = World.MIN_Y; ly <= World.MAX_Y; ly++) {
                 for (int lz = 0; lz < World.CHUNK_SIZE; lz++) {
                     int x = originX + lx, y = ly, z = originZ + lz;
-                    byte t = world.get(x, y, z);
+                    byte t = snapshot.get(x, y, z);
                     if (!BlockType.isFluid(t)) continue;
                     for (int f = 0; f < 6; f++) {
                         int[] n = NORMALS[f];
-                        byte nb = world.get(x + n[0], y + n[1], z + n[2]);
+                        byte nb = snapshot.get(x + n[0], y + n[1], z + n[2]);
                         if (BlockType.isFluid(nb) || BlockType.isOpaque(nb)) continue;
                         if (f != 2 && f != 3) {
                             int sx = x + n[0], sz = z + n[2];
-                            boolean drop = !BlockType.isOpaque(world.get(sx, y - 1, sz))
-                                    && !BlockType.isOpaque(world.get(sx, y - 2, sz));
+                            boolean drop = !BlockType.isOpaque(snapshot.get(sx, y - 1, sz))
+                                    && !BlockType.isOpaque(snapshot.get(sx, y - 2, sz));
                             if (!drop) continue;
                         }
                         faceCount++;
@@ -195,16 +195,16 @@ public final class ChunkMesher {
             for (int ly = World.MIN_Y; ly <= World.MAX_Y; ly++) {
                 for (int lz = 0; lz < World.CHUNK_SIZE; lz++) {
                     int x = originX + lx, y = ly, z = originZ + lz;
-                    byte t = world.get(x, y, z);
+                    byte t = snapshot.get(x, y, z);
                     if (!BlockType.isFluid(t)) continue;
                     for (int f = 0; f < 6; f++) {
                         int[] n = NORMALS[f];
-                        byte nb = world.get(x + n[0], y + n[1], z + n[2]);
+                        byte nb = snapshot.get(x + n[0], y + n[1], z + n[2]);
                         if (BlockType.isFluid(nb) || BlockType.isOpaque(nb)) continue;
                         if (f != 2 && f != 3) {
                             int sx = x + n[0], sz = z + n[2];
-                            boolean drop = !BlockType.isOpaque(world.get(sx, y - 1, sz))
-                                    && !BlockType.isOpaque(world.get(sx, y - 2, sz));
+                            boolean drop = !BlockType.isOpaque(snapshot.get(sx, y - 1, sz))
+                                    && !BlockType.isOpaque(snapshot.get(sx, y - 2, sz));
                             if (!drop) continue;
                         }
                         emitWaterFace(fb, world, x, y, z, f, t);
