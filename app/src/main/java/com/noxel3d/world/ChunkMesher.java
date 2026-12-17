@@ -197,7 +197,7 @@ public final class ChunkMesher {
                                     && !BlockType.isOpaque(snapshot.get(sx, y - 2, sz));
                             if (!drop) continue;
                         }
-                        emitWaterFace(fb, world, x, y, z, f, t);
+                        emitWaterFace(fb, snapshot, x, y, z, f, t);
                     }
                 }
             }
