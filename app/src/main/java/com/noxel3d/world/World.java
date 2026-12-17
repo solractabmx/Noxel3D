@@ -82,7 +82,7 @@ public final class World {
     }
 
     /** Whether the chunk holding (x, z) is loaded. Used by water flow, which must not generate chunks. */
-    public boolean isLoaded(int x, int z) {
+    public synchronized boolean isLoaded(int x, int z) {
         return chunks.containsKey(chunkKey(chunkCoord(x), chunkCoord(z)));
     }
 
@@ -95,7 +95,7 @@ public final class World {
     /** Water flow. Every change marks its neighbours for re-evaluation. */
     public final FluidFlow flow = new FluidFlow();
 
-    public void set(int x, int y, int z, byte type) {
+    public synchronized void set(int x, int y, int z, byte type) {
         if (y < MIN_Y || y > MAX_Y) return;
         if (get(x, y, z) == type) return;
         Chunk c = getChunk(chunkCoord(x), chunkCoord(z));
@@ -117,7 +117,7 @@ public final class World {
     }
 
     /** Publishes worker-generated data. Call only from the GL/world thread. */
-    public void installGeneratedChunk(Chunk generated) {
+    public synchronized void installGeneratedChunk(Chunk generated) {
         if (generated == null) return;
         long key = chunkKey(generated.cx, generated.cz);
         if (!chunks.containsKey(key)) {
@@ -127,11 +127,42 @@ public final class World {
     }
 
     /** True when the chunk data is already available without triggering generation. */
-    public boolean hasChunk(int cx, int cz) {
+    public synchronized boolean hasChunk(int cx, int cz) {
         return chunks.containsKey(chunkKey(cx, cz));
     }
 
-    public Chunk getChunk(int cx, int cz) {
+    /**
+     * Copies one chunk and its one-block border under the world lock.
+     * Layout matches ChunkMesher's padded snapshot; missing columns are treated as air.
+     */
+    public synchronized byte[] copyChunkRegion(int cx, int cz) {
+        final int width = CHUNK_SIZE + 2;
+        final int depth = CHUNK_SIZE + 2;
+        final int height = SIZE_Y + 2;
+        final int originX = cx * CHUNK_SIZE;
+        final int originZ = cz * CHUNK_SIZE;
+        byte[] copy = new byte[width * height * depth];
+
+        for (int py = 0; py < height; py++) {
+            int y = py - 1 + MIN_Y;
+            if (y < MIN_Y || y > MAX_Y) continue;
+            for (int pz = 0; pz < depth; pz++) {
+                int z = originZ + pz - 1;
+                int chunkZ = chunkCoord(z);
+                for (int px = 0; px < width; px++) {
+                    int x = originX + px - 1;
+                    Chunk chunk = chunks.get(chunkKey(chunkCoord(x), chunkZ));
+                    if (chunk == null) continue;
+                    int index = (py * depth + pz) * width + px;
+                    copy[index] = chunk.get(Math.floorMod(x, CHUNK_SIZE), y,
+                            Math.floorMod(z, CHUNK_SIZE));
+                }
+            }
+        }
+        return copy;
+    }
+
+    public synchronized Chunk getChunk(int cx, int cz) {
         if (lastChunk != null && cx == lastCx && cz == lastCz) return lastChunk;
         long key = chunkKey(cx, cz);
         Chunk c = chunks.get(key);
@@ -147,7 +178,7 @@ public final class World {
     }
 
     /** Drops chunk data farther than radius chunks, except chunks the player has edited. */
-    public void unloadOutside(int cx, int cz, int radius) {
+    public synchronized void unloadOutside(int cx, int cz, int radius) {
         if (radius < 0) throw new IllegalArgumentException("radius must be >= 0");
         lastChunk = null;
         Iterator<Chunk> it = chunks.values().iterator();
