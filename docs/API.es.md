@@ -98,7 +98,7 @@ Coloca `block` encima de `on` aproximadamente en una de cada `one_in` columnas, 
 
 Reemplaza `inside` por `block` aproximadamente en uno de cada `one_in` bloques, dentro del intervalo de altura indicado. Sirve para minerales y vetas dentro de la piedra.
 
-Las alturas van de 0 a 47. Las reglas que hagan referencia a un bloque inexistente en el mundo producen un error.
+Las alturas permitidas van de -64 a 47, de acuerdo con los límites verticales actuales del mundo. Las reglas que hagan referencia a un bloque inexistente en el mundo producen un error.
 
 ## Ejemplo
 
