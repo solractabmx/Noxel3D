@@ -39,6 +39,7 @@
     <string name="slow">Slow</string>
     <string name="fast">Fast</string>
     <string name="render_distance">RENDER DISTANCE</string>
+    <string name="auto">Auto</string>
     <string name="near">Near</string>
     <string name="far">Far</string>
     <string name="fps_counter">FPS COUNTER</string>
