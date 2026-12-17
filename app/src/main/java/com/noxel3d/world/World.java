@@ -126,11 +126,14 @@ public final class World {
 
     /** Drops chunk data farther than radius chunks, except chunks the player has edited. */
     public void unloadOutside(int cx, int cz, int radius) {
+        if (radius < 0) throw new IllegalArgumentException("radius must be >= 0");
         lastChunk = null;
         Iterator<Chunk> it = chunks.values().iterator();
         while (it.hasNext()) {
             Chunk c = it.next();
-            if ((Math.abs(c.cx - cx) > radius || Math.abs(c.cz - cz) > radius) && !c.isModified()) {
+            long dx = Math.abs((long) c.cx - (long) cx);
+            long dz = Math.abs((long) c.cz - (long) cz);
+            if ((dx > radius || dz > radius) && !c.isModified()) {
                 it.remove();
             }
         }
