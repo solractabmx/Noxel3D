@@ -93,7 +93,7 @@ public final class ChunkMesher {
                             && block != BlockType.UNBREAKABLE) return false;
                 }
                 // Only natural grassland or dry dirt shoreline is eligible.
-                if (topBlock != BlockType.GRASS && topBlock != BlockType.DIRT) return false;
+                if (!reachedAir || (topBlock != BlockType.GRASS && topBlock != BlockType.DIRT)) return false;
             }
         }
         return true;
