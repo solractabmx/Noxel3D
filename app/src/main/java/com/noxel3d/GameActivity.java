@@ -392,7 +392,7 @@ public class GameActivity extends Activity {
      * The top-left readout. Creative and Survival show only the position. Debug also shows
      * the name, mode, heading and details, styled by line.
      */
-    private static CharSequence formatHud(String worldName, String status) {
+    private CharSequence formatHud(String worldName, String status) {
         String[] lines = status.split("\n");
         SpannableStringBuilder sb = new SpannableStringBuilder();
         boolean first = true;
@@ -405,8 +405,13 @@ public class GameActivity extends Activity {
             if (line.startsWith("Origin")) continue;
             if (!first) sb.append("\n");
             first = false;
+            String displayLine = line;
+            if (line.equals("SURVIVAL")) displayLine = getString(R.string.survival);
+            else if (line.equals("CREATIVE")) displayLine = getString(R.string.creative);
+            else if (line.equals("DEBUG")) displayLine = getString(R.string.debug);
+            else if (line.startsWith("Facing")) displayLine = getString(R.string.facing) + line.substring("Facing".length());
             int start = sb.length();
-            sb.append(line);
+            sb.append(displayLine);
             int end = sb.length();
 
             if (line.equals("SURVIVAL") || line.equals("CREATIVE") || line.equals("DEBUG")) {
