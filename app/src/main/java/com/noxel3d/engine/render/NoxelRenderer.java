@@ -141,7 +141,10 @@ public class NoxelRenderer implements GLSurfaceView.Renderer {
     }
     private int uLighting;
     private int uFogRange, wFogRange;
-    private final int renderDistance;
+    private int renderDistance;
+    private final boolean adaptiveQuality;
+    private int lowFpsWindows;
+    private int highFpsWindows;
     private boolean lighting = true;
 
     /** Lighting on or off. Takes effect on the next frame. */
@@ -404,7 +407,8 @@ public class NoxelRenderer implements GLSurfaceView.Renderer {
                          World world, MultiplayerSession session, InventoryModel inventory,
                          TimeMode timeMode, int renderDistance) {
         this.inventory = inventory;
-        this.renderDistance = Math.max(2, Math.min(4, renderDistance));
+        this.adaptiveQuality = renderDistance == 0;
+        this.renderDistance = renderDistance == 0 ? 3 : Math.max(2, Math.min(4, renderDistance));
         this.timeMode = timeMode;
         this.camera = camera;
         this.dpad = dpad;
@@ -752,9 +756,35 @@ public class NoxelRenderer implements GLSurfaceView.Renderer {
         fpsFrames++;
         long elapsed = now - fpsWindowStart;
         if (elapsed >= FPS_WINDOW_NS) {
-            fps.accept(Math.round(fpsFrames * 1e9f / elapsed));
+            int measured = Math.round(fpsFrames * 1e9f / elapsed);
+            fps.accept(measured);
+            if (adaptiveQuality) adjustAdaptiveQuality(measured);
             fpsFrames = 0;
             fpsWindowStart = now;
+        }
+    }
+
+    /** Sustained FPS windows avoid quality changes caused by a single busy frame. */
+    private void adjustAdaptiveQuality(int measuredFps) {
+        if (measuredFps < 24) {
+            lowFpsWindows++;
+            highFpsWindows = 0;
+            if (lowFpsWindows >= 3 && renderDistance > 2) {
+                renderDistance--;
+                chunks.setRenderRadius(renderDistance);
+                lowFpsWindows = 0;
+            }
+        } else if (measuredFps > 45) {
+            highFpsWindows++;
+            lowFpsWindows = 0;
+            if (highFpsWindows >= 6 && renderDistance < 4) {
+                renderDistance++;
+                chunks.setRenderRadius(renderDistance);
+                highFpsWindows = 0;
+            }
+        } else {
+            lowFpsWindows = 0;
+            highFpsWindows = 0;
         }
     }
 
