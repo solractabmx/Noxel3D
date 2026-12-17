@@ -97,3 +97,7 @@ The mod is skipped and the reason is shown under Mods in Settings.
 ## Built-in names
 
 See `docs/API.md`, which lists every function you can call.
+
+## Mod archive limits
+
+Mod archives are bounded to protect the app from oversized or highly-compressed files: at most 128 entries, up to 1 MiB per entry, and up to 8 MiB of total decompressed data.
