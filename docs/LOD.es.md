@@ -4,7 +4,7 @@
 
 - Etapa 1 (separación visual sin pérdida): implementada en la rama de trabajo; pendiente de compilación y prueba en dispositivo.
 - Etapa 2 (elegibilidad conservadora): clasificador inicial implementado; aún no conectado a selección de malla ni probado en dispositivo.
-- Etapas 3–4 (simplificación y selección LOD): todavía no implementadas.
+- Etapa 3 (prototipo de superficie): `buildSurfaceLod()` genera mallas CPU de paso 2 (LOD1) y paso 4 (LOD2) para terreno elegible. No se publica en GPU ni sustituye la malla normal.\n- Etapa 4 (costuras, paredes laterales y selección LOD): pendiente; hasta completarla todos los chunks siguen en LOD0.
 - El LOD todavía no está activo y no cambia el formato de mundos, las partidas guardadas ni el protocolo LAN.
 
 ## Hallazgos de la inspección
