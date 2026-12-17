@@ -459,8 +459,9 @@ public class NoxelRenderer implements GLSurfaceView.Renderer {
 
     @Override
     public void onSurfaceCreated(GL10 gl, EGLConfig config) {
-        // New GL context: any mesh handles from the old one are invalid.
+        // New GL context: old GL names are invalid and must not be deleted in this context.
         chunks.onContextLost();
+        atlas.onContextLost();
         GLES30.glClearColor(0.53f, 0.81f, 0.92f, 1f);
         GLES30.glEnable(GLES30.GL_DEPTH_TEST);
         GLES30.glDisable(GLES30.GL_CULL_FACE);
