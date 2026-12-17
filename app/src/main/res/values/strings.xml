@@ -39,6 +39,7 @@
     <string name="slow">Lenta</string>
     <string name="fast">Rápida</string>
     <string name="render_distance">DISTANCIA DE DIBUJADO</string>
+    <string name="auto">Automático</string>
     <string name="near">Cerca</string>
     <string name="far">Lejos</string>
     <string name="fps_counter">CONTADOR DE FPS</string>
