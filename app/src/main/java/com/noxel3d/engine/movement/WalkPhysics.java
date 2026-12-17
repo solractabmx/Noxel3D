@@ -86,8 +86,8 @@ public final class WalkPhysics {
         // A player who starts inside a block (spawn, teleport) is lifted out of it first.
         // Otherwise collision is off for that move and the player falls through the ground.
         float[] q = {x, y, z};
-        if (blocked(world, q)) {
-            for (int i = 0; i < 64 && blocked(world, q); i++) q[1] += 0.25f;
+        if (embeddedInSolid(world, q)) {
+            for (int i = 0; i < 64 && embeddedInSolid(world, q); i++) q[1] += 0.25f;
             x = q[0];
             y = q[1];
             z = q[2];
@@ -171,7 +171,7 @@ public final class WalkPhysics {
     private static void sweep(World w, float[] p, int axis, float delta, boolean[] hit) {
         hit[0] = false;
         if (delta == 0f) return;
-        boolean embedded = blocked(w, p);
+        boolean embedded = embeddedInSolid(w, p);
         int steps = Math.max(1, (int) Math.ceil(Math.abs(delta) / MAX_STEP));
         float d = delta / steps;
         for (int i = 0; i < steps; i++) {
@@ -190,6 +190,25 @@ public final class WalkPhysics {
                 return;
             }
         }
+    }
+
+    /** True only when loaded solid blocks overlap the player; unloaded chunks are not embedded terrain. */
+    private static boolean embeddedInSolid(World w, float[] p) {
+        int x0 = (int) Math.floor(p[0] - HALF_WIDTH + EPS);
+        int x1 = (int) Math.floor(p[0] + HALF_WIDTH - EPS);
+        int y0 = (int) Math.floor(p[1] + EPS);
+        int y1 = (int) Math.floor(p[1] + PLAYER_HEIGHT - EPS);
+        int z0 = (int) Math.floor(p[2] - HALF_WIDTH + EPS);
+        int z1 = (int) Math.floor(p[2] + HALF_WIDTH - EPS);
+        for (int ix = x0; ix <= x1; ix++) {
+            for (int iy = y0; iy <= y1; iy++) {
+                if (iy < World.MIN_Y || iy > World.MAX_Y) continue;
+                for (int iz = z0; iz <= z1; iz++) {
+                    if (w.isLoaded(ix, iz) && solid(w.getLoaded(ix, iy, iz))) return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Whether the player's box, with its feet at p[1], overlaps any solid block. */
