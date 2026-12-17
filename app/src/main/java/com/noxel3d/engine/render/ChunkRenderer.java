@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit;
  */
 public final class ChunkRenderer {
 
-    public static final int RENDER_RADIUS = 4;
+    private final int renderRadius;
     private static final int BUILDS_PER_FRAME = 2;
     /** Also cap stale/discarded results so they cannot monopolize a frame. */
     private static final int MAX_MESH_RESULTS_PER_FRAME = 8;
@@ -72,8 +72,9 @@ public final class ChunkRenderer {
         }
     }
 
-    public ChunkRenderer(World world) {
+    public ChunkRenderer(World world, int renderRadius) {
         this.world = world;
+        this.renderRadius = Math.max(2, Math.min(4, renderRadius));
     }
 
     /** Hides one block from the mesh (it is drawn separately). Pass null to show it again. */
@@ -115,8 +116,8 @@ public final class ChunkRenderer {
         Iterator<ChunkMesh> it = meshes.values().iterator();
         while (it.hasNext()) {
             ChunkMesh mesh = it.next();
-            if (Math.abs((long) mesh.cx - playerCx) > RENDER_RADIUS + UNLOAD_MARGIN
-                    || Math.abs((long) mesh.cz - playerCz) > RENDER_RADIUS + UNLOAD_MARGIN) {
+            if (Math.abs((long) mesh.cx - playerCx) > renderRadius + UNLOAD_MARGIN
+                    || Math.abs((long) mesh.cz - playerCz) > renderRadius + UNLOAD_MARGIN) {
                 mesh.delete();
                 it.remove();
                 removeWater(mesh.cx, mesh.cz);
@@ -127,12 +128,12 @@ public final class ChunkRenderer {
             }
         }
 
-        world.unloadOutside(playerCx, playerCz, RENDER_RADIUS + UNLOAD_MARGIN + 1);
+        world.unloadOutside(playerCx, playerCz, renderRadius + UNLOAD_MARGIN + 1);
     }
 
     /** Requests terrain generation in distance order, including the border needed by meshing. */
     private void requestNearbyChunks(int playerCx, int playerCz) {
-        for (int ring = 0; ring <= RENDER_RADIUS + 1; ring++) {
+        for (int ring = 0; ring <= renderRadius + 1; ring++) {
             for (int dz = -ring; dz <= ring; dz++) {
                 for (int dx = -ring; dx <= ring; dx++) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) continue;
@@ -166,7 +167,7 @@ public final class ChunkRenderer {
     /** Publishes generated block data only on the GL/world thread. */
     private void publishGenerated(int playerCx, int playerCz) {
         Chunk chunk;
-        int keepRadius = RENDER_RADIUS + UNLOAD_MARGIN + 1;
+        int keepRadius = renderRadius + UNLOAD_MARGIN + 1;
         int published = 0;
         while (published < GENERATED_CHUNKS_PER_FRAME
                 && (chunk = generatedChunks.poll()) != null) {
@@ -183,7 +184,7 @@ public final class ChunkRenderer {
     /** Captures immutable input on the GL thread, then builds solid and water meshes on workers. */
     private void requestNearbyMeshes(int playerCx, int playerCz) {
         int requested = 0;
-        for (int ring = 0; ring <= RENDER_RADIUS && requested < MESH_REQUESTS_PER_FRAME; ring++) {
+        for (int ring = 0; ring <= renderRadius && requested < MESH_REQUESTS_PER_FRAME; ring++) {
             for (int dz = -ring; dz <= ring && requested < MESH_REQUESTS_PER_FRAME; dz++) {
                 for (int dx = -ring; dx <= ring && requested < MESH_REQUESTS_PER_FRAME; dx++) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) continue;
@@ -253,7 +254,7 @@ public final class ChunkRenderer {
         int uploaded = 0;
         int processed = 0;
         MeshResult result;
-        int keepRadius = RENDER_RADIUS + UNLOAD_MARGIN;
+        int keepRadius = renderRadius + UNLOAD_MARGIN;
         while (uploaded < BUILDS_PER_FRAME && processed < MAX_MESH_RESULTS_PER_FRAME
                 && (result = completedMeshes.poll()) != null) {
             processed++;
@@ -314,8 +315,19 @@ public final class ChunkRenderer {
         if (water != null) water.delete();
     }
 
+    private final List<WaterMesh> waterDrawOrder = new ArrayList<>();
+
     public void drawWater(float camX, float camZ, float fwdX, float fwdZ) {
-        for (WaterMesh water : waters.values()) {
+        waterDrawOrder.clear();
+        waterDrawOrder.addAll(waters.values());
+        waterDrawOrder.sort((a, b) -> {
+            float adx = a.cx * World.CHUNK_SIZE + World.CHUNK_SIZE * 0.5f - camX;
+            float adz = a.cz * World.CHUNK_SIZE + World.CHUNK_SIZE * 0.5f - camZ;
+            float bdx = b.cx * World.CHUNK_SIZE + World.CHUNK_SIZE * 0.5f - camX;
+            float bdz = b.cz * World.CHUNK_SIZE + World.CHUNK_SIZE * 0.5f - camZ;
+            return Float.compare(bdx * bdx + bdz * bdz, adx * adx + adz * adz);
+        });
+        for (WaterMesh water : waterDrawOrder) {
             float dx = water.cx * World.CHUNK_SIZE + World.CHUNK_SIZE * 0.5f - camX;
             float dz = water.cz * World.CHUNK_SIZE + World.CHUNK_SIZE * 0.5f - camZ;
             float d2 = dx * dx + dz * dz;
@@ -341,6 +353,7 @@ public final class ChunkRenderer {
     public void onContextLost() {
         meshes.clear();
         waters.clear();
+        waterDrawOrder.clear();
     }
 
     /** Stops background work when the owning Activity is destroyed. */
@@ -348,6 +361,7 @@ public final class ChunkRenderer {
         if (shutDown) return;
         shutDown = true;
         workers.shutdownNow();
+        waterDrawOrder.clear();
         generatedChunks.clear();
         completedMeshes.clear();
         pendingGeneration.clear();
