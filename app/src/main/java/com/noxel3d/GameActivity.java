@@ -55,6 +55,10 @@ import com.noxel3d.world.WorldMode;
 
 import java.io.IOException;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /**
  * Runs the 3D view. Single player, hosting a LAN world, or joining one.
@@ -157,6 +161,12 @@ public class GameActivity extends Activity {
     private TextView[] gLook, gFly, gFps, gHaptics, gLight;
     private TimeMode timeMode = TimeMode.CYCLE;
     private WorldSave save;
+    /** Serializes autosaves and lifecycle saves so an older snapshot cannot overwrite a newer one. */
+    private final ExecutorService saveExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "solracraft-save");
+        t.setDaemon(true);
+        return t;
+    });
     private byte[] savedTypes;
     private int[] savedCounts;
     private int[] savedWear;
@@ -1259,11 +1269,18 @@ public class GameActivity extends Activity {
             try {
                 sv.save(edits, types, counts, wear, drops);
             } catch (IOException e) {
-                android.util.Log.w("Noxel3D", "Could not save the world", e);
+                android.util.Log.w("SolraCraft", "Could not save the world", e);
             }
         };
-        if (sync) write.run();
-        else new Thread(write, "noxel-save").start();
+        try {
+            Future<?> pending = saveExecutor.submit(write);
+            if (sync) pending.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            android.util.Log.w("SolraCraft", "Interrupted while waiting for world save", e);
+        } catch (ExecutionException | java.util.concurrent.RejectedExecutionException e) {
+            android.util.Log.e("SolraCraft", "Could not queue world save", e);
+        }
     }
 
     @Override
@@ -1287,6 +1304,7 @@ public class GameActivity extends Activity {
         // Snapshot and synchronously commit the final state before shutting down workers.
         returnCraftItems();
         saveProgress(true);
+        saveExecutor.shutdown();
         if (renderer != null) renderer.shutdown();
         if (session != null) session.close();
         if (beacon != null) beacon.stop();
