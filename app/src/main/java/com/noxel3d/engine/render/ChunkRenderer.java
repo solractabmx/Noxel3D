@@ -4,6 +4,7 @@ import com.noxel3d.world.Chunk;
 import com.noxel3d.world.ChunkMesher;
 import com.noxel3d.world.MeshData;
 import com.noxel3d.world.MeshParts;
+import com.noxel3d.world.LodCoordinator;
 import com.noxel3d.world.World;
 
 import java.util.ArrayList;
@@ -38,6 +39,8 @@ public final class ChunkRenderer {
     private final Map<Long, ChunkMesh> meshes = new HashMap<>();
     private final Map<Long, ChunkMesh> objectMeshes = new HashMap<>();
     private final Map<Long, WaterMesh> waters = new HashMap<>();
+    /** Requested level for each chunk; prevents repeated retries when safety checks fall back to LOD0. */
+    private final Map<Long, Integer> meshRequestedLevels = new HashMap<>();
     private int[] hidden;
 
     private final ThreadPoolExecutor workers = new ThreadPoolExecutor(
@@ -63,12 +66,17 @@ public final class ChunkRenderer {
     private static final class MeshResult {
         final int cx, cz;
         final long revision;
+        final int requestedLevel;
+        final int lodLevel;
         final MeshData solid, objects, water;
 
-        MeshResult(int cx, int cz, long revision, MeshData solid, MeshData objects, MeshData water) {
+        MeshResult(int cx, int cz, long revision, int requestedLevel, int lodLevel,
+                   MeshData solid, MeshData objects, MeshData water) {
             this.cx = cx;
             this.cz = cz;
             this.revision = revision;
+            this.requestedLevel = requestedLevel;
+            this.lodLevel = lodLevel;
             this.solid = solid;
             this.objects = objects;
             this.water = water;
@@ -104,6 +112,11 @@ public final class ChunkRenderer {
         if (lx == World.CHUNK_SIZE - 1) markDirty(cx + 1, cz);
         if (lz == 0) markDirty(cx, cz - 1);
         if (lz == World.CHUNK_SIZE - 1) markDirty(cx, cz + 1);
+        // Diagonal chunks share the four corner columns used by LOD seam validation.
+        if (lx == 0 && lz == 0) markDirty(cx - 1, cz - 1);
+        if (lx == 0 && lz == World.CHUNK_SIZE - 1) markDirty(cx - 1, cz + 1);
+        if (lx == World.CHUNK_SIZE - 1 && lz == 0) markDirty(cx + 1, cz - 1);
+        if (lx == World.CHUNK_SIZE - 1 && lz == World.CHUNK_SIZE - 1) markDirty(cx + 1, cz + 1);
     }
 
     private void markDirty(int cx, int cz) {
@@ -134,6 +147,7 @@ public final class ChunkRenderer {
                 dirtyMeshes.remove(key);
                 oversizedMeshes.remove(key);
                 meshRevisions.remove(key);
+                meshRequestedLevels.remove(key);
             }
         }
 
@@ -199,16 +213,29 @@ public final class ChunkRenderer {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) continue;
                     int cx = playerCx + dx, cz = playerCz + dz;
                     long key = World.chunkKey(cx, cz);
+                    int requestedLevel = requestedLodLevel(ring, renderRadius);
+                    Integer previousLevel = meshRequestedLevels.put(key, requestedLevel);
+                    if (previousLevel != null && previousLevel != requestedLevel) {
+                        // Invalidate an in-flight result if the camera crossed an LOD band.
+                        markDirty(cx, cz);
+                    }
                     if (!world.hasChunk(cx, cz) || !hasMeshingNeighborhood(cx, cz)
                             || oversizedMeshes.contains(key)) continue;
-                    if (meshes.containsKey(key) && !dirtyMeshes.contains(key)) continue;
-                    if (requestMesh(cx, cz)) requested++;
+                    if (meshes.containsKey(key) && !dirtyMeshes.contains(key)
+                            && meshes.get(key).lodLevel == meshRequestedLevels.get(key)) continue;
+                    if (requestMesh(cx, cz, requestedLevel, playerCx, playerCz)) requested++;
                 }
             }
         }
     }
 
-    private boolean requestMesh(int cx, int cz) {
+    private static int requestedLodLevel(int ring, int radius) {
+        if (ring < 2) return LodCoordinator.LOD0;
+        if (radius >= 3 && ring >= radius) return LodCoordinator.LOD2;
+        return LodCoordinator.LOD1;
+    }
+
+    private boolean requestMesh(int cx, int cz, int requestedLevel, int playerCx, int playerCz) {
         long key = World.chunkKey(cx, cz);
         if (!pendingMeshes.add(key)) return false;
 
@@ -223,17 +250,58 @@ public final class ChunkRenderer {
         try {
             workers.execute(() -> {
                 try {
-                    // Snapshot copying is synchronized with edits and chunk unloading.
-                    ChunkMesher.Snapshot snapshot = ChunkMesher.snapshot(world, cx, cz);
+                    // For coarse LOD, capture all nine chunks atomically so the center,
+                    // edge profiles and diagonal corners describe the same world revision.
+                    ChunkMesher.Snapshot snapshot;
+                    ChunkMesher.NeighborhoodSnapshot neighborhood = null;
+                    if (requestedLevel > LodCoordinator.LOD0) {
+                        neighborhood = ChunkMesher.snapshotNeighborhood(world, cx, cz);
+                        snapshot = neighborhood.center();
+                    } else {
+                        snapshot = ChunkMesher.snapshot(world, cx, cz);
+                    }
+
+                    int resolvedLod = LodCoordinator.LOD0;
+                    if (neighborhood != null && !neighborhood.centerModified()
+                            && ChunkMesher.isSafeForSurfaceLod(snapshot, false)) {
+                        int[] neighborLevels = new int[LodCoordinator.NEIGHBOR_COUNT];
+                        boolean[] neighborEligible = new boolean[LodCoordinator.NEIGHBOR_COUNT];
+                        int index = 0;
+                        for (int dz = -1; dz <= 1; dz++) {
+                            for (int dx = -1; dx <= 1; dx++) {
+                                if (dx == 0 && dz == 0) continue;
+                                int neighborRing = Math.max(Math.abs(cx + dx - playerCx),
+                                        Math.abs(cz + dz - playerCz));
+                                neighborLevels[index] = requestedLodLevel(neighborRing, renderRadius);
+                                neighborEligible[index] = ChunkMesher.isSafeForLodBoundary(
+                                        neighborhood.neighbor(dx, dz), dx, dz);
+                                index++;
+                            }
+                        }
+                        resolvedLod = LodCoordinator.resolveLevel(
+                                requestedLevel, neighborLevels, neighborEligible);
+                    }
+
                     MeshParts parts = ChunkMesher.buildSeparated(snapshot, cx, cz, hiddenSnapshot);
                     MeshData solid = parts.terrain;
+                    if (resolvedLod != LodCoordinator.LOD0) {
+                        try {
+                            solid = ChunkMesher.buildSurfaceLod(snapshot, cx, cz,
+                                    LodCoordinator.stepForLevel(resolvedLod), false);
+                        } catch (IllegalStateException unsafeTransition) {
+                            // Any uncertain seam keeps the full-resolution mesh.
+                            resolvedLod = LodCoordinator.LOD0;
+                            solid = parts.terrain;
+                        }
+                    }
                     MeshData objects = parts.objects;
                     MeshData water = ChunkMesher.buildWater(snapshot, cx, cz);
                     if (!shutDown && !Thread.currentThread().isInterrupted()) {
-                        if (!completedMeshes.offer(new MeshResult(cx, cz, revision, solid, objects, water))) {
-                        pendingMeshes.remove(key);
-                        dirtyMeshes.add(key);
-                    }
+                        if (!completedMeshes.offer(new MeshResult(cx, cz, revision,
+                                requestedLevel, resolvedLod, solid, objects, water))) {
+                            pendingMeshes.remove(key);
+                            dirtyMeshes.add(key);
+                        }
                     } else {
                         pendingMeshes.remove(key);
                     }
@@ -286,7 +354,12 @@ public final class ChunkRenderer {
                 continue;
             }
 
-            ChunkMesh newSolid = new ChunkMesh(result.solid, result.cx, result.cz);
+            if (meshRequestedLevels.getOrDefault(key, LodCoordinator.LOD0) != result.requestedLevel) {
+                pendingMeshes.remove(key);
+                dirtyMeshes.add(key);
+                continue;
+            }
+            ChunkMesh newSolid = new ChunkMesh(result.solid, result.cx, result.cz, result.lodLevel);
             ChunkMesh newObjects = new ChunkMesh(result.objects, result.cx, result.cz);
             WaterMesh newWater = new WaterMesh(result.water, result.cx, result.cz);
             ChunkMesh oldSolid = meshes.put(key, newSolid);
@@ -389,6 +462,7 @@ public final class ChunkRenderer {
         pendingMeshes.clear();
         dirtyMeshes.clear();
         oversizedMeshes.clear();
+        meshRequestedLevels.clear();
     }
 
     /** Backward-compatible final release. Do not use for EGL context recreation. */
