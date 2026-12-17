@@ -1,5 +1,6 @@
 package com.noxel3d;
 
+import com.solractabmx.craft.R;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.net.Uri;
