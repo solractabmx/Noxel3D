@@ -27,18 +27,39 @@ public final class TextureAtlas {
     public void upload() {
         int[] pixels = generatePixels(1337L);
         Bitmap bitmap = Bitmap.createBitmap(pixels, WIDTH, HEIGHT, Bitmap.Config.ARGB_8888);
-
         int[] ids = new int[1];
-        GLES30.glGenTextures(1, ids, 0);
-        textureId = ids[0];
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textureId);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE);
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE);
-        GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bitmap, 0);
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0);
-        bitmap.recycle();
+        try {
+            GLES30.glGenTextures(1, ids, 0);
+            if (ids[0] == 0) throw new IllegalStateException("Unable to create atlas texture");
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, ids[0]);
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST);
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST);
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE);
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE);
+            GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bitmap, 0);
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0);
+
+            // Replace an earlier upload only when it belongs to this live context.
+            if (textureId != 0) GLES30.glDeleteTextures(1, new int[]{textureId}, 0);
+            textureId = ids[0];
+            ids[0] = 0;
+        } finally {
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0);
+            if (ids[0] != 0) GLES30.glDeleteTextures(1, ids, 0);
+            if (!bitmap.isRecycled()) bitmap.recycle();
+        }
+    }
+
+    /** Call when EGL has replaced/lost the context; old texture names are already invalid. */
+    public void onContextLost() {
+        textureId = 0;
+    }
+
+    /** Deletes the atlas texture while its owning GL context is current. */
+    public void release() {
+        if (textureId == 0) return;
+        GLES30.glDeleteTextures(1, new int[]{textureId}, 0);
+        textureId = 0;
     }
 
     public void bind() {
