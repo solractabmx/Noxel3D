@@ -162,6 +162,7 @@ public final class ChunkRenderer {
             if (dx <= keepRadius && dz <= keepRadius) {
                 world.installGeneratedChunk(chunk);
             }
+            pendingGeneration.remove(World.chunkKey(chunk.cx, chunk.cz));
         }
     }
 
