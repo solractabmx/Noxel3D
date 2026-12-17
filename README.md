@@ -22,7 +22,7 @@ The project is being continued and expanded by **SolracTabMX**. The goal is to e
 - Maintainer of this continuation: **SolracTabMX**
 - Original project name: **Noxel3D**
 
- > The Android resource namespace is `com.solractabmx.craft`. The existing engine classes intentionally remain in the legacy `com.noxel3d` Java package for this compatibility pass; the launcher and game activities explicitly import SolraCraft's generated `R` class, and the manifest names those legacy activity classes directly. A full source-package relocation is deferred until the engine has a reliable build/test baseline.
+> The Android resource namespace is `com.solractabmx.craft`. The existing engine classes intentionally remain in the legacy `com.noxel3d` Java package for this compatibility pass; the launcher and game activities explicitly import SolraCraft's generated `R` class, and the manifest names those legacy activity classes directly. A full source-package relocation is deferred until the engine has a reliable build/test baseline.
 
 ## Build environment
 
