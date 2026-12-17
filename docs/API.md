@@ -114,7 +114,7 @@ rocks or anything that sits on the ground.
 Replaces `inside` with `block` in about 1 of every `one_in` blocks between heights
 `min_y` and `max_y`. Use it for ores and veins inside stone.
 
-Heights go from 0 to 47. Rules that name a block not in the world are an error.
+Heights range from -64 to 47, matching the world's current vertical bounds. Rules that name a block not in the world are an error.
 
 ## Example
 
