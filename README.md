@@ -22,7 +22,7 @@ The project is being continued and expanded by **SolracTabMX**. The goal is to e
 - Maintainer of this continuation: **SolracTabMX**
 - Original project name: **Noxel3D**
 
-> The Android namespace has been configured for SolraCraft. The Java source package migration is tracked as a separate engineering step; until that migration is complete, parts of the source tree may still use the legacy `com.noxel3d` package.
+ > The Android resource namespace is `com.solractabmx.craft`. The existing engine classes intentionally remain in the legacy `com.noxel3d` Java package for this compatibility pass; the launcher and game activities explicitly import SolraCraft's generated `R` class, and the manifest names those legacy activity classes directly. A full source-package relocation is deferred until the engine has a reliable build/test baseline.
 
 ## Build environment
 
@@ -41,7 +41,7 @@ The existing mod format and Noxel scripting language are retained for compatibil
 
 ## Roadmap
 
-1. Complete the Java package migration to `com.solractabmx.craft`.
+1. Establish a reproducible build/test baseline, then decide whether relocating the legacy engine package is worth the compatibility risk.
 2. Audit and stabilize world generation, chunk meshing, rendering and persistence.
 3. Improve mobile performance, touch controls and graphics settings.
 4. Expand the mod API and add safer mod validation.
