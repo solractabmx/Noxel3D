@@ -427,10 +427,15 @@ public class NoxelRenderer implements GLSurfaceView.Renderer {
         }
     }
 
+    /** Stops background world workers when the owning Activity is destroyed. */
+    public void shutdown() {
+        chunks.shutdown();
+    }
+
     @Override
     public void onSurfaceCreated(GL10 gl, EGLConfig config) {
         // New GL context: any mesh handles from the old one are invalid.
-        chunks.release();
+        chunks.onContextLost();
         GLES30.glClearColor(0.53f, 0.81f, 0.92f, 1f);
         GLES30.glEnable(GLES30.GL_DEPTH_TEST);
         GLES30.glDisable(GLES30.GL_CULL_FACE);
