@@ -1,7 +1,5 @@
 package com.noxel3d.world;
 
-import java.util.List;
-import java.util.ArrayList;
 import java.util.Arrays;
 
 import java.nio.ByteBuffer;
