@@ -48,7 +48,7 @@ public final class ChunkRenderer {
     private final Set<Long> pendingGeneration = ConcurrentHashMap.newKeySet();
     private final ConcurrentLinkedQueue<Chunk> generatedChunks = new ConcurrentLinkedQueue<>();
     private final Set<Long> pendingMeshes = ConcurrentHashMap.newKeySet();
-    private final ConcurrentLinkedQueue<MeshResult> completedMeshes = new ConcurrentLinkedQueue<>();
+    private final ArrayBlockingQueue<MeshResult> completedMeshes = new ArrayBlockingQueue<>(8);
 
     // These collections are accessed only from the GL thread.
     private final Set<Long> dirtyMeshes = ConcurrentHashMap.newKeySet();
@@ -213,7 +213,10 @@ public final class ChunkRenderer {
                     MeshData solid = ChunkMesher.build(snapshot, cx, cz, hiddenSnapshot);
                     MeshData water = ChunkMesher.buildWater(snapshot, cx, cz);
                     if (!shutDown && !Thread.currentThread().isInterrupted()) {
-                        completedMeshes.add(new MeshResult(cx, cz, revision, solid, water));
+                        if (!completedMeshes.offer(new MeshResult(cx, cz, revision, solid, water))) {
+                        pendingMeshes.remove(key);
+                        dirtyMeshes.add(key);
+                    }
                     } else {
                         pendingMeshes.remove(key);
                     }
