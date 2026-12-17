@@ -112,6 +112,11 @@ public final class World {
         flow.markChanged(x, y, z);
     }
 
+    /** Number of saved block edits, without allocating a snapshot. */
+    public synchronized int editCount() {
+        return edits.size();
+    }
+
     /** Every block changed by players so far. Safe to call from any thread. */
     public synchronized Map<Long, Byte> editsSnapshot() {
         return new HashMap<>(edits);
