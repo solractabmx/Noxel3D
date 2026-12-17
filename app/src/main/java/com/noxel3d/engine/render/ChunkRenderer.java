@@ -48,7 +48,7 @@ public final class ChunkRenderer {
     private final Set<Long> pendingGeneration = ConcurrentHashMap.newKeySet();
     private final ConcurrentLinkedQueue<Chunk> generatedChunks = new ConcurrentLinkedQueue<>();
     private final Set<Long> pendingMeshes = ConcurrentHashMap.newKeySet();
-    private final ArrayBlockingQueue<MeshResult> completedMeshes = new ArrayBlockingQueue<>(8);
+    private final ArrayBlockingQueue<MeshResult> completedMeshes = new ArrayBlockingQueue<>(4);
 
     // These collections are accessed only from the GL thread.
     private final Set<Long> dirtyMeshes = ConcurrentHashMap.newKeySet();
