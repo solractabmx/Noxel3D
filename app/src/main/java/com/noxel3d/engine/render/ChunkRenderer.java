@@ -70,6 +70,7 @@ public final class ChunkRenderer {
     private final AtomicLong lodFallbacks = new AtomicLong();
     private volatile String performanceSnapshot = "Performance monitor warming up...";
     private volatile boolean performanceEnabled;
+    private long nextPerformanceUpdateNanos;
 
     private static final class MeshResult {
         final int cx, cz;
@@ -399,6 +400,9 @@ public final class ChunkRenderer {
 
     private void publishPerformanceSnapshot() {
         if (!performanceEnabled) return;
+        long now = System.nanoTime();
+        if (now < nextPerformanceUpdateNanos) return;
+        nextPerformanceUpdateNanos = now + 500_000_000L;
         int lod0 = 0, lod1 = 0, lod2 = 0, vertices = 0;
         long gpuBytes = 0L;
         for (ChunkMesh mesh : meshes.values()) {
