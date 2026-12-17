@@ -224,6 +224,10 @@ public class NoxelRenderer implements GLSurfaceView.Renderer {
     }
 
     /** Thread-safe text snapshot for the optional UI diagnostics overlay. */
+    public void setPerformanceMonitoring(boolean enabled) {
+        chunks.setPerformanceEnabled(enabled);
+    }
+
     public String performanceText() {
         String base = chunks.performanceSnapshot();
         return base.replace("FPS: see counter  |  frame budget: 16.7 ms",
