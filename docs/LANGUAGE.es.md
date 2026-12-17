@@ -90,3 +90,7 @@ Un error indica el archivo y la línea: `main.noxel, line 4: expected a number b
 ## Funciones integradas
 
 Consulta [docs/API.es.md](API.es.md), donde se enumeran todas las funciones disponibles.
+
+## Límites del archivo de mod
+
+Los archivos `.noxelmod` están limitados para evitar archivos excesivos o comprimidos de forma abusiva: máximo 128 entradas, hasta 1 MiB por entrada y hasta 8 MiB de datos descomprimidos en total.
